@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">SmartBin</string>
+    <string name="text_welcome">Welcome to SmartBin</string>
+    <string name="text_sign_in">Sign In to start</string>
+    <string name="label_email">Email Address</string>
+    <string name="hint_email">Enter your email</string>
+    <string name="label_password">Password</string>
+    <string name="text_forget_password">Forget password?</string>
+    <string name="button_sign_in">Sign In</string>
+    <string name="text_create_account">Create an account</string>
+    <string name="description_app_icon">SmartBin application icon</string>
+</resources>
