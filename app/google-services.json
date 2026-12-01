@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "67666822555",
+    "project_id": "smartbin-44cda",
+    "storage_bucket": "smartbin-44cda.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:67666822555:android:a2c3d1cd05bfc2a42f4d3e",
+        "android_client_info": {
+          "package_name": "com.example.smartbin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJZ5rhQbiyOZOTxRvCqQzkF5PCDhlsoUs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

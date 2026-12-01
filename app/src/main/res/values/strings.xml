@@ -3,10 +3,35 @@
     <string name="text_welcome">Welcome to SmartBin</string>
     <string name="text_sign_in">Sign In to start</string>
     <string name="label_email">Email Address</string>
-    <string name="hint_email">Enter your email</string>
     <string name="label_password">Password</string>
     <string name="text_forget_password">Forget password?</string>
     <string name="button_sign_in">Sign In</string>
     <string name="text_create_account">Create an account</string>
     <string name="description_app_icon">SmartBin application icon</string>
+    <string name="text_register">Register</string>
+    <string name="hint_first_name">First name</string>
+    <string name="hint_last_name">Last name</string>
+    <string name="hint_username">Username</string>
+    <string name="hint_email">Email</string>
+    <string name="hint_confirm_email">Confirm email</string>
+    <string name="hint_password">Password</string>
+    <string name="hint_confirm_password">Confirm password</string>
+    <string name="hint_date_birth">Date of birth</string>
+    <string name="label_gender">Gender:</string>
+    <string name="button_create_account">Create Account</string>
+    <string name="gender_female">Female</string>
+    <string name="gender_male">Male</string>
+    <string name="invalid_email">Invalid email</string>
+    <string name="authentication_error">Authentication error</string>
+    <string name="recovery_pass_sent">Recovery request sent</string>
+    <string name="recovery_pass_error">Error sending the password recovery</string>
+    <string name="empty_field">This field cannot be left empty</string>
+    <string name="connection_error">Error connecting to Firebase</string>
+    <string name="error_email_match">Emails do not match!</string>
+    <string name="short_password">Password must contain at least 8 characters</string>
+    <string name="confirm_email">Please, confirm your email</string>
+    <string name="confirm_password">Please, confirm your password</string>
+    <string name="error_password_match">Passwords do not match</string>
+    <string name="gender_empty">Please select your gender</string>
+
 </resources>
