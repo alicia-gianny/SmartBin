@@ -64,7 +64,6 @@
         android:id="@+id/ScrollViewRegister"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:fillViewport="true"
         android:clipToPadding="false"
         android:paddingStart="20dp"
         android:paddingEnd="20dp"
@@ -79,10 +78,13 @@
         <LinearLayout
             android:id="@+id/LinearLayoutRegisterForm"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="vertical"
             android:gravity="top"
-            android:padding="28dp"
+            android:paddingStart="28dp"
+            android:paddingEnd="28dp"
+            android:paddingTop="28dp"
+            android:paddingBottom="20dp"
             android:background="@drawable/background_register_card"
             android:elevation="4dp">
 
@@ -128,6 +130,22 @@
                 android:textColor="#2C3728"
                 android:textColorHint="#888888"
                 android:inputType="text"
+                android:singleLine="true" />
+
+            <EditText
+                android:id="@+id/EditTextPhone"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="12dp"
+                android:hint="@string/phone_number"
+                android:background="@drawable/background_edittext"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:textSize="13sp"
+                android:textColor="#2C3728"
+                android:textColorHint="#888888"
+                android:inputType="phone"
+                android:maxLength="20"
                 android:singleLine="true" />
 
             <EditText
@@ -191,68 +209,6 @@
                 android:textColorHint="#888888"
                 android:inputType="textPassword"
                 android:singleLine="true" />
-
-            <EditText
-                android:id="@+id/EditTextDateBirth"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="12dp"
-                android:hint="@string/hint_date_birth"
-                android:background="@drawable/background_edittext"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:textSize="13sp"
-                android:textColor="#2C3728"
-                android:textColorHint="#888888"
-                android:focusable="false"
-                android:clickable="true"
-                android:singleLine="true" />
-
-            <LinearLayout
-                android:id="@+id/LinearLayoutGender"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/TextViewGender"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:labelFor="@id/RadioGroupGender"
-                    android:text="@string/label_gender"
-                    android:textColor="#404F3B"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <RadioGroup
-                    android:id="@+id/RadioGroupGender"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="clip_horizontal"
-                    android:orientation="horizontal">
-
-                    <RadioButton
-                        android:id="@+id/RadioButtonFemale"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:buttonTint="#475841"
-                        android:text="@string/gender_female"
-                        android:textColor="#404F3B" />
-
-                    <RadioButton
-                        android:id="@+id/RadioButtonMale"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="20dp"
-                        android:buttonTint="#475841"
-                        android:text="@string/gender_male"
-                        android:textColor="#404F3B" />
-
-                </RadioGroup>
-
-            </LinearLayout>
 
             <Button
                 android:id="@+id/ButtonCreateAccount"

@@ -12,16 +12,12 @@
     <string name="hint_first_name">First name</string>
     <string name="hint_last_name">Last name</string>
     <string name="hint_username">Username</string>
+    <string name="phone_number">Phone number</string>
     <string name="hint_email">Email</string>
     <string name="hint_confirm_email">Confirm email</string>
     <string name="hint_password">Password</string>
     <string name="hint_confirm_password">Confirm password</string>
-    <string name="hint_date_birth">Date of birth</string>
-    <string name="label_gender">Gender:</string>
     <string name="button_create_account">Create Account</string>
-    <string name="gender_female">Female</string>
-    <string name="gender_male">Male</string>
-    <string name="invalid_email">Invalid email</string>
     <string name="authentication_error">Authentication error</string>
     <string name="recovery_pass_sent">Recovery request sent</string>
     <string name="recovery_pass_error">Error sending the password recovery</string>
@@ -32,6 +28,16 @@
     <string name="confirm_email">Please, confirm your email</string>
     <string name="confirm_password">Please, confirm your password</string>
     <string name="error_password_match">Passwords do not match</string>
-    <string name="gender_empty">Please select your gender</string>
-
+    <string name="invalid_phone_number">Enter a valid phone number</string>
+    <string name="error_retrieve_account">Unable to retrieve the created account.</string>
+    <string name="email_already_registered">Unable to retrieve the created account.</string>
+    <string name="week_password">The password is too weak.</string>
+    <string name="invalid_email">The email address is invalid.</string>
+    <string name="network_error">Network error. Check your internet connection.</string>
+    <string name="unnable_create_account">Unable to create your account. Please try again.</string>
+    <string name="not_permitted_create_account">You do not have permission to save your profile.</string>
+    <string name="service_unavailable">Service unavailable. Check your internet connection.</string>
+    <string name="sign_in_again">Please, sign in again.</string>
+    <string name="error_saving_profile">An error occurred while saving your profile.</string>
+    <string name="unexpected_error">Unexpected error while saving your profile.</string>
 </resources>
