@@ -250,7 +250,7 @@ public class RegisterActivity extends AppCompatActivity {
         } else if (error instanceof FirebaseNetworkException) {
             message = getString(R.string.network_error);
         } else {
-            message = getString(R.string.unnable_create_account);
+            message = getString(R.string.unable_create_account);
         }
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }

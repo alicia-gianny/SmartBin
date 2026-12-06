@@ -1,4 +1,5 @@
 <resources>
+    <!-- strings for LoginActivity -->
     <string name="app_name">SmartBin</string>
     <string name="text_welcome">Welcome to SmartBin</string>
     <string name="text_sign_in">Sign In to start</string>
@@ -6,6 +7,8 @@
     <string name="label_password">Password</string>
     <string name="text_forget_password">Forget password?</string>
     <string name="button_sign_in">Sign In</string>
+
+    <!-- strings for RegisterActivity -->
     <string name="text_create_account">Create an account</string>
     <string name="description_app_icon">SmartBin application icon</string>
     <string name="text_register">Register</string>
@@ -22,6 +25,8 @@
     <string name="recovery_pass_sent">Recovery request sent</string>
     <string name="recovery_pass_error">Error sending the password recovery</string>
     <string name="empty_field">This field cannot be left empty</string>
+
+    <!-- strings for error treatment -->
     <string name="connection_error">Error connecting to Firebase</string>
     <string name="error_email_match">Emails do not match!</string>
     <string name="short_password">Password must contain at least 8 characters</string>
@@ -34,10 +39,71 @@
     <string name="week_password">The password is too weak.</string>
     <string name="invalid_email">The email address is invalid.</string>
     <string name="network_error">Network error. Check your internet connection.</string>
-    <string name="unnable_create_account">Unable to create your account. Please try again.</string>
+    <string name="unable_create_account">Unable to create your account. Please try again.</string>
     <string name="not_permitted_create_account">You do not have permission to save your profile.</string>
     <string name="service_unavailable">Service unavailable. Check your internet connection.</string>
     <string name="sign_in_again">Please, sign in again.</string>
     <string name="error_saving_profile">An error occurred while saving your profile.</string>
     <string name="unexpected_error">Unexpected error while saving your profile.</string>
+    <string name="unable_retrieve_user">Unable to retrieve user account.</string>
+    <string name="profile_notFound">User profile not found.</string>
+    <string name="account_inactive">Your account is inactive. Contact the administrator.</string>
+    <string name="invalid_role">Invalid user role.</string>
+
+    <!-- strings for HomeActivity -->
+    <string name="home_profile">My profile</string>
+    <string name="home_welcome_default">Welcome to SmartBin</string>
+    <string name="home_greeting_morning">Good morning, %1$s</string>
+    <string name="home_greeting_afternoon">Good afternoon, %1$s</string>
+    <string name="home_greeting_evening">Good evening, %1$s</string>
+    <string name="home_welcome_subtitle">Check your collection activity and route information.</string>
+    <string name="home_welcome_footer">Smart waste collection</string>
+    <string name="home_pending_stops">Pending stops</string>
+    <string name="home_urgent_containers">Urgent containers</string>
+    <string name="home_next_route">Your next route</string>
+    <string name="home_no_route_status">NO ROUTE PLANNED</string>
+    <string name="home_no_route_title">You do not have a route planned yet</string>
+    <string name="home_no_route_description">Check the available containers to plan your next collection route.</string>
+    <string name="home_plan_route">Plan a route</string>
+    <string name="home_consult_route">View my route</string>
+    <string name="home_distance">Estimated distance</string>
+    <string name="home_duration">Estimated duration</string>
+    <string name="home_nav_home">Home</string>
+    <string name="home_nav_route">My route</string>
+    <string name="home_nav_containers">Containers</string>
+    <string name="home_nav_history">History</string>
+    <string name="description_smartbin_logo">SmartBin logo</string>
+    <string name="description_route">Route</string>
+    <string name="description_urgent">Urgent containers</string>
+    <string name="my_profile">My profile</string>
+    <string name="nav_home_description">Home screen</string>
+    <string name="nav_route_description">My route screen</string>
+    <string name="nav_containers_description">Containers screen</string>
+    <string name="nav_history_description">Collection history screen</string>
+
+    <!-- Route information -->
+    <string name="home_view_route">View my route</string>
+    <string name="home_route_fallback">Route %1$s</string>
+    <string name="home_collection_type_format">Collection type: %1$s</string>
+    <string name="home_distance_value">%1$.1f km</string>
+    <string name="home_duration_hours_format">%1$d h %2$d min</string>
+    <string name="home_duration_minutes_format">%1$d min</string>
+
+    <!-- Waste types -->
+    <string name="waste_type_paper">Paper and cardboard</string>
+    <string name="waste_type_packaging">Light packaging</string>
+    <string name="waste_type_glass">Glass</string>
+    <string name="waste_type_biowaste">Organic waste</string>
+    <string name="waste_type_residual">Residual waste</string>
+    <string name="waste_type_unknown">Unknown waste type</string>
+
+    <!-- Home errors -->
+    <string name="home_session_expired">Your session has expired. Please sign in again.</string>
+    <string name="home_profile_missing">User profile not found.</string>
+    <string name="home_account_inactive">Your account is inactive. Contact the administrator.</string>
+    <string name="home_invalid_role">You do not have permission to access this screen.</string>
+    <string name="home_profile_error">Unable to load your profile. Please try again.</string>
+    <string name="home_route_error">Unable to load your route.</string>
+    <string name="home_stops_error">Unable to load pending stops.</string>
+    <string name="home_containers_error">Unable to load containers.</string>
 </resources>
