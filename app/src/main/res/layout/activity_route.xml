@@ -421,35 +421,15 @@
                     <FrameLayout
                         android:id="@+id/MapContainer"
                         android:layout_width="match_parent"
-                        android:layout_height="200dp"
+                        android:layout_height="400dp"
                         android:layout_marginTop="12dp"
                         android:background="#E6EBEE">
 
-                        <LinearLayout
-                            android:id="@+id/LinearLayoutMapPlaceholder"
+                        <androidx.fragment.app.FragmentContainerView
+                            android:id="@+id/routeMap"
+                            android:name="com.google.android.gms.maps.SupportMapFragment"
                             android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:gravity="center"
-                            android:orientation="vertical"
-                            android:padding="16dp">
-
-                            <ImageView
-                                android:layout_width="42dp"
-                                android:layout_height="42dp"
-                                android:src="@drawable/ic_route"
-                                app:tint="#475841"
-                                android:contentDescription="@null" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="@string/route_map_placeholder"
-                                android:textSize="13sp"
-                                android:textColor="#667064"
-                                android:gravity="center" />
-
-                        </LinearLayout>
+                            android:layout_height="match_parent" />
 
                     </FrameLayout>
 

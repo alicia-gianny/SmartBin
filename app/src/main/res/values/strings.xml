@@ -163,4 +163,7 @@
     <string name="route_optimization_pending">Route optimization will be available after Routes API integration.</string>
     <string name="route_collection_type_format">Collection type: %1$s</string>
 
+    <string name="route_map_error">Unable to initialize Google Maps.</string>
+    <string name="route_map_marker_title">Stop %1$d - %2$s</string>
+
 </resources>
