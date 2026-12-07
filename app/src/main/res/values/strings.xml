@@ -106,4 +106,61 @@
     <string name="home_route_error">Unable to load your route.</string>
     <string name="home_stops_error">Unable to load pending stops.</string>
     <string name="home_containers_error">Unable to load containers.</string>
+
+    <!--STRINGS FOR ROUTE INTERFACE -->
+
+    <!-- Route screen -->
+    <string name="route_screen_title">My route</string>
+    <string name="route_screen_subtitle">Plan and manage your collection routes.</string>
+    <string name="route_setup_title">Plan a collection route</string>
+    <string name="route_setup_description">Select the type of waste you want to collect.</string>
+    <string name="route_waste_type_label">Waste type</string>
+    <string name="route_select_waste_type">Select waste type</string>
+    <string name="route_priority_rules">65% or more: urgent. 30% to 64%: include in route.</string>
+    <string name="route_find_containers">Find containers</string>
+    <string name="route_search_results">Eligible containers</string>
+    <string name="route_optimize">Optimize route</string>
+    <string name="route_empty_title">No route planned</string>
+    <string name="route_empty_description">Select a waste type and find containers that need collection.</string>
+    <string name="route_overview">Route overview</string>
+    <string name="route_status_planned">PLANNED</string>
+    <string name="route_stops_label">Collection stops</string>
+    <string name="route_map_title">Route map</string>
+    <string name="route_map_placeholder">Your optimized route will appear here.</string>
+    <string name="route_collection_stops">Collection stops</string>
+    <string name="route_no_stops">No collection stops available.</string>
+    <string name="route_start_collection">Start collection</string>
+
+    <string-array name="waste_type_options">
+        <item>Select waste type</item>
+        <item>Paper and cardboard</item>
+        <item>Light packaging</item>
+        <item>Glass</item>
+        <item>Organic waste</item>
+        <item>Residual waste</item>
+    </string-array>
+
+    <string name="route_status_in_progress">IN PROGRESS</string>
+    <string name="route_collection_in_progress">Collection in progress</string>
+    <string name="route_started_success">Collection route started successfully.</string>
+    <string name="route_start_error">Unable to start the route. Check your permissions.</string>
+    <string name="route_eligible_count">%1$d eligible containers found.</string>
+    <string name="route_no_eligible_containers">No eligible containers found for this waste type.</string>
+    <string name="route_search_summary">%1$d containers found. %2$d are urgent.</string>
+    <string name="route_priority_urgent">URGENT</string>
+    <string name="route_priority_normal">NORMAL</string>
+    <string name="route_fill_level_format">Fill level: %1$d%%</string>
+    <string name="route_fill_level_unknown">Fill level unavailable</string>
+    <string name="route_stop_title">Stop %1$d · %2$s</string>
+    <string name="route_unknown_container">Unknown container</string>
+    <string name="route_status_unknown">Unknown status</string>
+
+    <!-- Errors - route activity -->
+    <string name="route_profile_error">Unable to verify your profile.</string>
+    <string name="route_load_error">Unable to load your current route.</string>
+    <string name="route_stops_error">Unable to load route stops.</string>
+    <string name="route_containers_error">Unable to retrieve containers. Check your connection.</string>
+    <string name="route_optimization_pending">Route optimization will be available after Routes API integration.</string>
+    <string name="route_collection_type_format">Collection type: %1$s</string>
+
 </resources>

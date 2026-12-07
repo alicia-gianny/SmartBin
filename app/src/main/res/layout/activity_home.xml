@@ -377,125 +377,13 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- bottom navigation view -->
-    <LinearLayout
+    <include
         android:id="@+id/LinearLayoutBottomNavigation"
+        layout="@layout/view_driver_bottom_navigation"
         android:layout_width="0dp"
         android:layout_height="72dp"
-        android:orientation="horizontal"
-        android:gravity="center"
-        android:background="#FFFFFF"
-        android:elevation="8dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="4dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        app:layout_constraintEnd_toEndOf="parent" />
 
-        <LinearLayout
-            android:id="@+id/NavHome"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:background="#E6EBEE"
-            android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="@string/nav_home_description">
-
-            <ImageView
-                android:layout_width="23dp"
-                android:layout_height="23dp"
-                android:src="@drawable/ic_home"
-                app:tint="#475841"
-                android:contentDescription="@null" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/home_nav_home"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:textColor="#475841" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/NavRoute"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="@string/nav_route_description">
-
-            <ImageView
-                android:layout_width="23dp"
-                android:layout_height="23dp"
-                android:src="@drawable/ic_route"
-                app:tint="#667064"
-                android:contentDescription="@null" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/home_nav_route"
-                android:textSize="11sp"
-                android:textColor="#667064" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/NavContainers"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="@string/nav_containers_description">
-
-            <ImageView
-                android:layout_width="23dp"
-                android:layout_height="23dp"
-                android:src="@drawable/ic_container"
-                app:tint="#667064"
-                android:contentDescription="@null" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/home_nav_containers"
-                android:textSize="11sp"
-                android:textColor="#667064" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/NavHistory"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="@string/nav_history_description">
-
-            <ImageView
-                android:layout_width="23dp"
-                android:layout_height="23dp"
-                android:src="@drawable/ic_history"
-                app:tint="#667064"
-                android:contentDescription="@null" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/home_nav_history"
-                android:textSize="11sp"
-                android:textColor="#667064" />
-        </LinearLayout>
-    </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="72dp"
+    android:orientation="horizontal"
+    android:gravity="center"
+    android:background="#FFFFFF"
+    android:elevation="8dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="4dp">
+
+    <!-- HOME -->
+
+    <LinearLayout
+        android:id="@+id/NavHome"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:background="@drawable/background_bottom_nav_item"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="@string/nav_home_description">
+
+        <ImageView
+            android:id="@+id/NavHomeIcon"
+            android:layout_width="23dp"
+            android:layout_height="23dp"
+            android:src="@drawable/ic_home"
+            app:tint="#475841"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:id="@+id/NavHomeLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/home_nav_home"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:textColor="#475841" />
+
+    </LinearLayout>
+
+
+    <!-- MY ROUTE -->
+
+    <LinearLayout
+        android:id="@+id/NavRoute"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:background="@drawable/background_bottom_nav_item"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="@string/nav_route_description">
+
+        <ImageView
+            android:id="@+id/NavRouteIcon"
+            android:layout_width="23dp"
+            android:layout_height="23dp"
+            android:src="@drawable/ic_route"
+            app:tint="#667064"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:id="@+id/NavRouteLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/home_nav_route"
+            android:textSize="11sp"
+            android:textColor="#667064" />
+
+    </LinearLayout>
+
+
+    <!-- CONTAINERS -->
+
+    <LinearLayout
+        android:id="@+id/NavContainers"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:background="@drawable/background_bottom_nav_item"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="@string/nav_containers_description">
+
+        <ImageView
+            android:id="@+id/NavContainersIcon"
+            android:layout_width="23dp"
+            android:layout_height="23dp"
+            android:src="@drawable/ic_container"
+            app:tint="#667064"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:id="@+id/NavContainersLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/home_nav_containers"
+            android:textSize="11sp"
+            android:textColor="#667064" />
+
+    </LinearLayout>
+
+
+    <!-- HISTORY -->
+
+    <LinearLayout
+        android:id="@+id/NavHistory"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:background="@drawable/background_bottom_nav_item"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="@string/nav_history_description">
+
+        <ImageView
+            android:id="@+id/NavHistoryIcon"
+            android:layout_width="23dp"
+            android:layout_height="23dp"
+            android:src="@drawable/ic_history"
+            app:tint="#667064"
+            android:contentDescription="@null" />
+
+        <TextView
+            android:id="@+id/NavHistoryLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/home_nav_history"
+            android:textSize="11sp"
+            android:textColor="#667064" />
+
+    </LinearLayout>
+
+</LinearLayout>
