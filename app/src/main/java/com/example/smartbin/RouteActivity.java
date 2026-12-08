@@ -1,5 +1,11 @@
-
 package com.example.smartbin;
+
+import com.google.firebase.functions.FirebaseFunctions;
+import com.google.firebase.functions.FirebaseFunctionsException;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import android.content.Intent;
 import android.graphics.Color;
@@ -37,8 +43,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-public class RouteActivity extends AppCompatActivity
-        implements OnMapReadyCallback {
+public class RouteActivity extends AppCompatActivity implements OnMapReadyCallback {
+
+    private FirebaseFunctions functions;
+    private boolean isOptimizingRoute = false;
+    private static final String FUNCTION_REGION = "europe-west1";
+    private String currentEncodedPolyline;
+    private LatLng collectionDepotPosition;
+    private String collectionDepotName;
 
     private FirebaseAuth auth;
     private FirebaseFirestore db;
@@ -85,6 +97,7 @@ public class RouteActivity extends AppCompatActivity
 
         auth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
+        functions = FirebaseFunctions.getInstance(FUNCTION_REGION);
 
         initializeViews();
         setupNavigation();
@@ -205,12 +218,7 @@ public class RouteActivity extends AppCompatActivity
     private void setupButtons() {
 
         findContainersButton.setOnClickListener(v -> findEligibleContainers());
-        optimizeRouteButton.setOnClickListener(v -> {
-            if (candidateContainers.isEmpty()) {
-                return;
-            }
-            Toast.makeText(this, R.string.route_optimization_pending, Toast.LENGTH_LONG).show();
-        });
+        optimizeRouteButton.setOnClickListener(v -> generateOptimizedRoute());
         startRouteButton.setOnClickListener(v -> startCurrentRoute());
     }
     private void loadCurrentRoute(String userId) {
@@ -275,6 +283,25 @@ public class RouteActivity extends AppCompatActivity
 
         currentRouteId = document.getId();
         currentRouteStatus = document.getString("status");
+        currentEncodedPolyline = document.getString("encodedPolyline");
+        Number depotLatitude = getNumber(document, "depotLatitude");
+        Number depotLongitude = getNumber(document, "depotLongitude");
+        collectionDepotName = document.getString("depotName");
+
+        if (depotLatitude != null && depotLongitude != null
+                && isValidCoordinate(
+                depotLatitude.doubleValue(),
+                depotLongitude.doubleValue())) {
+
+            collectionDepotPosition = new LatLng(
+                    depotLatitude.doubleValue(),
+                    depotLongitude.doubleValue()
+            );
+
+        } else {
+            collectionDepotPosition = null;
+        }
+
         routeSetupLayout.setVisibility(LinearLayout.GONE);
         searchResultsLayout.setVisibility(LinearLayout.GONE);
         emptyRouteLayout.setVisibility(LinearLayout.GONE);
@@ -319,6 +346,16 @@ public class RouteActivity extends AppCompatActivity
             startRouteButton.setText(R.string.route_collection_in_progress);
             startRouteButton.setEnabled(false);
         }
+
+        currentEncodedPolyline = document.getString("encodedPolyline");
+
+        android.util.Log.d(
+                "RouteActivity",
+                "Encoded polyline length: " +
+                        (currentEncodedPolyline != null
+                                ? currentEncodedPolyline.length()
+                                : "NULL")
+        );
     }
     private void loadRouteStops(String routeId) {
 
@@ -342,6 +379,7 @@ public class RouteActivity extends AppCompatActivity
                         isLoadingScreen = false;
                         return;
                     }
+
                     loadStopDetails(stops, 0);
                 })
                 .addOnFailureListener(this, error -> {
@@ -386,6 +424,70 @@ public class RouteActivity extends AppCompatActivity
                     loadStopDetails(stops, index + 1);
                 });
     }
+    private void generateOptimizedRoute() {
+        if (isOptimizingRoute) {
+            return;
+        }
+        if (candidateContainers.isEmpty()) {
+            showToast(R.string.route_no_eligible_containers);
+            return;
+        }
+
+        int selectedPosition = wasteTypeSpinner.getSelectedItemPosition();
+
+        if (selectedPosition <= 0 || selectedPosition >= WASTE_TYPES.length) {
+            showToast(R.string.route_select_waste_type);
+            return;
+        }
+
+        String wasteType = WASTE_TYPES[selectedPosition];
+        isOptimizingRoute = true;
+        optimizeRouteButton.setEnabled(false);
+        findContainersButton.setEnabled(false);
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("wasteType", wasteType);
+
+        functions
+                .getHttpsCallable("generateOptimizedRoute")
+                .call(data)
+                .addOnSuccessListener(this, result -> {
+
+                    isOptimizingRoute = false;
+                    findContainersButton.setEnabled(true);
+
+                    showToast(R.string.route_optimization_success);
+
+                    loadCurrentRoute(currentUserId);
+                })
+                .addOnFailureListener(this, error -> {
+
+                    isOptimizingRoute = false;
+                    optimizeRouteButton.setEnabled(true);
+                    findContainersButton.setEnabled(true);
+
+                    if (error instanceof FirebaseFunctionsException) {
+
+                        FirebaseFunctionsException functionError =
+                                (FirebaseFunctionsException) error;
+
+                        Toast.makeText(
+                                this,
+                                functionError.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show();
+
+                    } else {
+
+                        Toast.makeText(
+                                this,
+                                error.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+                });
+    }
+
     private void addMapPoint(DocumentSnapshot stop, DocumentSnapshot container) {
         Number latitude = getNumber(container, "latitude");
         Number longitude = getNumber(container, "longitude");
@@ -432,7 +534,15 @@ public class RouteActivity extends AppCompatActivity
                 && longitude >= -180
                 && longitude <= 180;
     }
+
     private void drawRouteMap() {
+
+        android.util.Log.d(
+                "RouteActivity",
+                "Decoded route points: " +
+                        decodePolyline(currentEncodedPolyline).size()
+        );
+
 
         if (!isMapReady || googleMap == null) {
             return;
@@ -440,51 +550,115 @@ public class RouteActivity extends AppCompatActivity
 
         googleMap.clear();
 
-        if (routeMapPoints.isEmpty()) {
+        List<LatLng> routePath = decodePolyline(currentEncodedPolyline);
+
+        if (routePath.isEmpty() && routeMapPoints.isEmpty()) {
             return;
         }
 
         LatLngBounds.Builder boundsBuilder = new LatLngBounds.Builder();
+        boolean hasBounds = false;
 
-        PolylineOptions routeLine =
-                new PolylineOptions()
-                        .width(dp(4))
-                        .color(Color.parseColor("#475841"))
-                        .geodesic(false);
+        PolylineOptions routeLine = new PolylineOptions()
+                .width(dp(5))
+                .color(Color.parseColor("#475841"))
+                .geodesic(false);
+
+        // DRAW THE REAL ROUTE FROM GOOGLE ROUTES API
+
+        if (routePath.size() > 1) {
+
+            for (LatLng point : routePath) {
+                routeLine.add(point);
+                boundsBuilder.include(point);
+                hasBounds = true;
+            }
+
+            googleMap.addPolyline(routeLine);
+
+        } else {
+
+            // FALLBACK: DRAW STRAIGHT SEGMENTS IF POLYLINE IS UNAVAILABLE
+
+            if (collectionDepotPosition != null) {
+                routeLine.add(collectionDepotPosition);
+                boundsBuilder.include(collectionDepotPosition);
+                hasBounds = true;
+            }
+
+            for (RouteMapPoint point : routeMapPoints) {
+                routeLine.add(point.position);
+                boundsBuilder.include(point.position);
+                hasBounds = true;
+            }
+
+            if (collectionDepotPosition != null) {
+                routeLine.add(collectionDepotPosition);
+            }
+
+            if (routeMapPoints.size() > 1) {
+                googleMap.addPolyline(routeLine);
+            }
+        }
+
+        // ADD THE COLLECTION DEPOT MARKER
+
+        if (collectionDepotPosition != null) {
+
+            String depotTitle = collectionDepotName != null
+                    ? collectionDepotName
+                    : "Collection depot";
+
+            googleMap.addMarker(new MarkerOptions()
+                    .position(collectionDepotPosition)
+                    .title(depotTitle)
+                    .icon(com.google.android.gms.maps.model.BitmapDescriptorFactory
+                            .defaultMarker(
+                                    com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_AZURE
+                            ))
+            );
+
+            boundsBuilder.include(collectionDepotPosition);
+            hasBounds = true;
+        }
+
+        // ADD CONTAINER MARKERS
 
         for (RouteMapPoint point : routeMapPoints) {
 
             googleMap.addMarker(new MarkerOptions()
-                            .position(point.position)
-                            .title(point.title)
-                            .snippet(point.snippet)
+                    .position(point.position)
+                    .title(point.title)
+                    .snippet(point.snippet)
             );
 
-            routeLine.add(point.position);
             boundsBuilder.include(point.position);
+            hasBounds = true;
         }
 
-        if (routeMapPoints.size() > 1) {
-            googleMap.addPolyline(routeLine);
-        }
+        // ADJUST CAMERA TO DISPLAY THE COMPLETE ROUTE
 
-        if (routeMapPoints.size() == 1) {
-            mapContainer.post(() -> {
-                if (googleMap != null) {
-                    googleMap.animateCamera(CameraUpdateFactory.newLatLngZoom(routeMapPoints.get(0).position, 15f));
-                }
-            });
-        } else {
+        if (hasBounds) {
+
             LatLngBounds bounds = boundsBuilder.build();
+
             mapContainer.post(() -> {
+
                 if (googleMap != null
                         && mapContainer.getWidth() > 0
                         && mapContainer.getHeight() > 0) {
-                    googleMap.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, dp(40)));
+
+                    googleMap.animateCamera(
+                            CameraUpdateFactory.newLatLngBounds(
+                                    bounds,
+                                    dp(50)
+                            )
+                    );
                 }
             });
         }
     }
+
     private void addStopCard(DocumentSnapshot stop, DocumentSnapshot container) {
 
         String containerId = stop.getString("containerId");
@@ -777,6 +951,89 @@ public class RouteActivity extends AppCompatActivity
         routeStopsLayout.addView(noStopsText);
         wasteTypeSpinner.setSelection(0);
     }
+    // ROUTES API -> route geometry formatted as Encode Polyline.
+    // this function decode this sequence to get the geographic coordinates
+    private List<LatLng> decodePolyline(String encoded) {
+        List<LatLng> decodedPoints = new ArrayList<>();
+
+        if (encoded == null || encoded.isEmpty()) {
+            return decodedPoints;
+        }
+
+        int index = 0;
+        int length = encoded.length();
+
+        int latitude = 0;
+        int longitude = 0;
+
+        while (index < length) {
+
+            int result = 0;
+            int shift = 0;
+            int value;
+
+            do {
+                if (index >= length) {
+                    return new ArrayList<>();
+                }
+
+                value = encoded.charAt(index++) - 63;
+
+                if (value < 0 || value > 63 || shift > 30) {
+                    return new ArrayList<>();
+                }
+
+                result |= (value & 0x1f) << shift;
+                shift += 5;
+
+            } while (value >= 0x20);
+
+            int deltaLatitude = (result & 1) != 0
+                    ? ~(result >> 1)
+                    : (result >> 1);
+
+            latitude += deltaLatitude;
+
+            result = 0;
+            shift = 0;
+
+            do {
+                if (index >= length) {
+                    return new ArrayList<>();
+                }
+
+                value = encoded.charAt(index++) - 63;
+
+                if (value < 0 || value > 63 || shift > 30) {
+                    return new ArrayList<>();
+                }
+
+                result |= (value & 0x1f) << shift;
+                shift += 5;
+
+            } while (value >= 0x20);
+
+            int deltaLongitude = (result & 1) != 0
+                    ? ~(result >> 1)
+                    : (result >> 1);
+
+            longitude += deltaLongitude;
+
+            double latitudeValue = latitude / 1E5;
+            double longitudeValue = longitude / 1E5;
+
+            if (!isValidCoordinate(latitudeValue, longitudeValue)) {
+                return new ArrayList<>();
+            }
+
+            decodedPoints.add(
+                    new LatLng(latitudeValue, longitudeValue)
+            );
+        }
+
+        return decodedPoints;
+    }
+
     private Number getNumber(DocumentSnapshot document, String field) {
         Object value = document.get(field);
         if (value instanceof Number) {
