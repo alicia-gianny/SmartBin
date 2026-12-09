@@ -17,6 +17,9 @@ import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -37,11 +40,16 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QuerySnapshot;
+import com.google.android.gms.maps.model.BitmapDescriptor;
+import com.google.android.gms.maps.model.BitmapDescriptorFactory;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import android.app.AlertDialog;
+import com.google.firebase.firestore.FieldValue;
+
 
 public class RouteActivity extends AppCompatActivity implements OnMapReadyCallback {
 
@@ -62,6 +70,8 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
     private Button findContainersButton;
     private Button optimizeRouteButton;
     private Button startRouteButton;
+    private Button completeRouteButton;
+    private Button cancelRouteButton;
     private LinearLayout profileButton;
     private LinearLayout routeSetupLayout;
     private LinearLayout searchResultsLayout;
@@ -135,6 +145,8 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
         startRouteButton.setEnabled(false);
         optimizeRouteButton.setEnabled(false);
         mapContainer = findViewById(R.id.MapContainer);
+        completeRouteButton = findViewById(R.id.ButtonCompleteRoute);
+        cancelRouteButton = findViewById(R.id.ButtonCancelRoute);
     }
     private void initializeMap() {
         SupportMapFragment mapFragment = (SupportMapFragment) getSupportFragmentManager().findFragmentById(R.id.routeMap);
@@ -216,10 +228,11 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
         });
     }
     private void setupButtons() {
-
         findContainersButton.setOnClickListener(v -> findEligibleContainers());
         optimizeRouteButton.setOnClickListener(v -> generateOptimizedRoute());
         startRouteButton.setOnClickListener(v -> startCurrentRoute());
+        completeRouteButton.setOnClickListener(v -> completeCurrentRoute());
+        cancelRouteButton.setOnClickListener(v -> cancelCurrentRoute());
     }
     private void loadCurrentRoute(String userId) {
 
@@ -297,7 +310,6 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
                     depotLatitude.doubleValue(),
                     depotLongitude.doubleValue()
             );
-
         } else {
             collectionDepotPosition = null;
         }
@@ -314,11 +326,7 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
         }
 
         routeNameText.setText(name);
-        routeStatusText.setText(
-                "IN_PROGRESS".equals(currentRouteStatus)
-                        ? R.string.route_status_in_progress
-                        : R.string.route_status_planned
-        );
+        routeStatusText.setText("IN_PROGRESS".equals(currentRouteStatus) ? R.string.route_status_in_progress : R.string.route_status_planned);
 
         String wasteType = document.getString("wasteType");
 
@@ -339,23 +347,18 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
             routeDurationText.setText("—");
         }
 
-        if ("PLANNED".equals(currentRouteStatus)) {
+        boolean isPlanned = "PLANNED".equals(currentRouteStatus);
+        boolean isInProgress = "IN_PROGRESS".equals(currentRouteStatus);
+
+        startRouteButton.setVisibility(isPlanned ? Button.VISIBLE : Button.GONE);
+        startRouteButton.setEnabled(isPlanned);
+        completeRouteButton.setVisibility(isInProgress ? Button.VISIBLE : Button.GONE);
+        completeRouteButton.setEnabled(isInProgress);
+        cancelRouteButton.setVisibility((isPlanned || isInProgress) ? Button.VISIBLE : Button.GONE);
+        cancelRouteButton.setEnabled(isPlanned || isInProgress);
+        if (isPlanned) {
             startRouteButton.setText(R.string.route_start_collection);
-            startRouteButton.setEnabled(true);
-        } else {
-            startRouteButton.setText(R.string.route_collection_in_progress);
-            startRouteButton.setEnabled(false);
         }
-
-        currentEncodedPolyline = document.getString("encodedPolyline");
-
-        android.util.Log.d(
-                "RouteActivity",
-                "Encoded polyline length: " +
-                        (currentEncodedPolyline != null
-                                ? currentEncodedPolyline.length()
-                                : "NULL")
-        );
     }
     private void loadRouteStops(String routeId) {
 
@@ -520,7 +523,7 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
             snippet += " · " + getString(R.string.route_fill_level_format, fillLevel.intValue());
         }
 
-        routeMapPoints.add(new RouteMapPoint(new LatLng(lat, lon), title, snippet));
+        routeMapPoints.add(new RouteMapPoint(order, new LatLng(lat, lon), title, snippet));
     }
 
 
@@ -535,14 +538,8 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
                 && longitude <= 180;
     }
 
+
     private void drawRouteMap() {
-
-        android.util.Log.d(
-                "RouteActivity",
-                "Decoded route points: " +
-                        decodePolyline(currentEncodedPolyline).size()
-        );
-
 
         if (!isMapReady || googleMap == null) {
             return;
@@ -552,112 +549,109 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
 
         List<LatLng> routePath = decodePolyline(currentEncodedPolyline);
 
-        if (routePath.isEmpty() && routeMapPoints.isEmpty()) {
-            return;
+        // Use the Google Routes API geometry whenever available.
+        // The fallback is only for routes without a valid polyline.
+
+        List<LatLng> pathToDraw = new ArrayList<>();
+
+        if (routePath.size() > 1) {
+            pathToDraw.addAll(routePath);
+        } else {
+            if (collectionDepotPosition != null) {
+                pathToDraw.add(collectionDepotPosition);
+            }
+            for (RouteMapPoint point : routeMapPoints) {
+                pathToDraw.add(point.position);
+            }
+            if (collectionDepotPosition != null) {
+                pathToDraw.add(collectionDepotPosition);
+            }
+        }
+
+        // Draw the route with a white outline.
+        if (pathToDraw.size() > 1) {
+            PolylineOptions routeOutline = new PolylineOptions()
+                    .addAll(pathToDraw)
+                    .width(dp(10))
+                    .color(Color.WHITE)
+                    .geodesic(false)
+                    .zIndex(1f);
+
+            googleMap.addPolyline(routeOutline);
+
+            // Main green route
+            PolylineOptions routeLine = new PolylineOptions()
+                    .addAll(pathToDraw)
+                    .width(dp(7))
+                    .color(Color.parseColor("#475841"))
+                    .geodesic(false)
+                    .zIndex(2f);
+
+            googleMap.addPolyline(routeLine);
         }
 
         LatLngBounds.Builder boundsBuilder = new LatLngBounds.Builder();
-        boolean hasBounds = false;
+        int boundsCount = 0;
 
-        PolylineOptions routeLine = new PolylineOptions()
-                .width(dp(5))
-                .color(Color.parseColor("#475841"))
-                .geodesic(false);
-
-        // DRAW THE REAL ROUTE FROM GOOGLE ROUTES API
-
-        if (routePath.size() > 1) {
-
-            for (LatLng point : routePath) {
-                routeLine.add(point);
-                boundsBuilder.include(point);
-                hasBounds = true;
-            }
-
-            googleMap.addPolyline(routeLine);
-
-        } else {
-
-            // FALLBACK: DRAW STRAIGHT SEGMENTS IF POLYLINE IS UNAVAILABLE
-
-            if (collectionDepotPosition != null) {
-                routeLine.add(collectionDepotPosition);
-                boundsBuilder.include(collectionDepotPosition);
-                hasBounds = true;
-            }
-
-            for (RouteMapPoint point : routeMapPoints) {
-                routeLine.add(point.position);
-                boundsBuilder.include(point.position);
-                hasBounds = true;
-            }
-
-            if (collectionDepotPosition != null) {
-                routeLine.add(collectionDepotPosition);
-            }
-
-            if (routeMapPoints.size() > 1) {
-                googleMap.addPolyline(routeLine);
-            }
+        // Include route geometry in camera bounds.
+        for (LatLng point : pathToDraw) {
+            boundsBuilder.include(point);
+            boundsCount++;
         }
 
-        // ADD THE COLLECTION DEPOT MARKER
-
+        // Collection depot marker
         if (collectionDepotPosition != null) {
-
             String depotTitle = collectionDepotName != null
                     ? collectionDepotName
                     : "Collection depot";
-
             googleMap.addMarker(new MarkerOptions()
                     .position(collectionDepotPosition)
                     .title(depotTitle)
-                    .icon(com.google.android.gms.maps.model.BitmapDescriptorFactory
-                            .defaultMarker(
-                                    com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_AZURE
-                            ))
+                    .icon(BitmapDescriptorFactory.defaultMarker(
+                            BitmapDescriptorFactory.HUE_AZURE
+                    ))
             );
 
             boundsBuilder.include(collectionDepotPosition);
-            hasBounds = true;
+            boundsCount++;
         }
 
-        // ADD CONTAINER MARKERS
-
+        // Numbered container markers
         for (RouteMapPoint point : routeMapPoints) {
-
             googleMap.addMarker(new MarkerOptions()
                     .position(point.position)
                     .title(point.title)
                     .snippet(point.snippet)
+                    .icon(createNumberedMarker(point.sequence))
+                    .anchor(0.5f, 0.5f)
             );
-
             boundsBuilder.include(point.position);
-            hasBounds = true;
+            boundsCount++;
         }
 
-        // ADJUST CAMERA TO DISPLAY THE COMPLETE ROUTE
-
-        if (hasBounds) {
-
+        // Adjust camera to show the complete route.
+        if (boundsCount > 1) {
             LatLngBounds bounds = boundsBuilder.build();
-
             mapContainer.post(() -> {
-
-                if (googleMap != null
-                        && mapContainer.getWidth() > 0
-                        && mapContainer.getHeight() > 0) {
-
-                    googleMap.animateCamera(
-                            CameraUpdateFactory.newLatLngBounds(
-                                    bounds,
-                                    dp(50)
-                            )
-                    );
+                if (googleMap != null && mapContainer.getWidth() > 0 && mapContainer.getHeight() > 0) {
+                    googleMap.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, dp(50)));
                 }
             });
+
+        } else if (boundsCount == 1) {
+
+            LatLng onlyPoint = pathToDraw.isEmpty()
+                    ? collectionDepotPosition
+                    : pathToDraw.get(0);
+
+            if (onlyPoint != null) {
+                mapContainer.post(() -> {
+                    googleMap.animateCamera(CameraUpdateFactory.newLatLngZoom(onlyPoint, 15f));
+                });
+            }
         }
     }
+
 
     private void addStopCard(DocumentSnapshot stop, DocumentSnapshot container) {
 
@@ -920,10 +914,13 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
                 .document(currentRouteId)
                 .update("status", "IN_PROGRESS")
                 .addOnSuccessListener(this, unused -> {
-
                     currentRouteStatus = "IN_PROGRESS";
                     routeStatusText.setText(R.string.route_status_in_progress);
-                    startRouteButton.setText(R.string.route_collection_in_progress);
+                    startRouteButton.setVisibility(Button.GONE);
+                    completeRouteButton.setVisibility(Button.VISIBLE);
+                    completeRouteButton.setEnabled(true);
+                    cancelRouteButton.setVisibility(Button.VISIBLE);
+                    cancelRouteButton.setEnabled(true);
                     showToast(R.string.route_started_success);
                 })
                 .addOnFailureListener(this, error -> {
@@ -931,6 +928,72 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
                     showToast(R.string.route_start_error);
                 });
     }
+    private void cancelCurrentRoute() {
+        if (currentRouteId == null || (!"PLANNED".equals(currentRouteStatus) && !"IN_PROGRESS".equals(currentRouteStatus))) {
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.route_cancel_title)
+                .setMessage(R.string.route_cancel_confirmation)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(
+                        R.string.route_cancel_action, (dialog, which) -> updateRouteStatus("CANCELLED")).show();
+    }
+    private void completeCurrentRoute() {
+
+        if (currentRouteId == null || !"IN_PROGRESS".equals(currentRouteStatus)) {
+            return;
+        }
+
+        completeRouteButton.setEnabled(false);
+
+        db.collection("routes")
+                .document(currentRouteId)
+                .collection("stops")
+                .get()
+                .addOnSuccessListener(this, snapshot -> {
+
+                    if (snapshot.isEmpty()) {
+                        completeRouteButton.setEnabled(true);
+                        showToast(R.string.route_no_stops_to_complete);
+                        return;
+                    }
+
+                    boolean allStopsResolved = true;
+
+                    for (DocumentSnapshot stop : snapshot.getDocuments()) {
+                        String status = stop.getString("status");
+                        if (!"COLLECTED".equals(status) && !"INCIDENT".equals(status)) {
+                            allStopsResolved = false;
+                            break;
+                        }
+                    }
+
+                    if (!allStopsResolved) {
+                        completeRouteButton.setEnabled(true);
+                        showToast(R.string.route_pending_stops_warning);
+                        return;
+                    }
+
+                    completeRouteButton.setEnabled(true);
+
+                    new AlertDialog.Builder(this)
+                            .setTitle(R.string.route_complete_title)
+                            .setMessage(R.string.route_complete_confirmation)
+                            .setNegativeButton(
+                                    android.R.string.cancel,
+                                    null
+                            )
+                            .setPositiveButton(
+                                    R.string.route_complete_action,
+                                    (dialog, which) -> updateRouteStatus("COMPLETED")).show();
+                })
+                .addOnFailureListener(this, error -> {
+                    completeRouteButton.setEnabled(true);
+                    showToast(R.string.route_status_update_error);
+                });
+    }
+
     private void showEmptyRouteState() {
 
         routeSetupLayout.setVisibility(LinearLayout.VISIBLE);
@@ -940,6 +1003,11 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
         candidateContainers.clear();
         candidateContainersLayout.removeAllViews();
         routeMapPoints.clear();
+        currentRouteId = null;
+        currentRouteStatus = null;
+        currentEncodedPolyline = null;
+        collectionDepotPosition = null;
+        collectionDepotName = null;
 
         if (isMapReady && googleMap != null) {
             googleMap.clear();
@@ -1033,7 +1101,6 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
 
         return decodedPoints;
     }
-
     private Number getNumber(DocumentSnapshot document, String field) {
         Object value = document.get(field);
         if (value instanceof Number) {
@@ -1072,8 +1139,6 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
                 return wasteType;
         }
     }
-
-
     private String formatDuration(long seconds) {
 
         long totalMinutes = seconds / 60;
@@ -1125,13 +1190,98 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
     }
 
     private static class RouteMapPoint {
+        private final int sequence;
         private final LatLng position;
         private final String title;
         private final String snippet;
-        private RouteMapPoint(LatLng position, String title, String snippet) {
+
+        private RouteMapPoint(int sequence, LatLng position, String title, String snippet) {
+            this.sequence = sequence;
             this.position = position;
             this.title = title;
             this.snippet = snippet;
         }
+    }
+
+    // this class create ordered markers with sequence number
+    // all container will have a circular marker with the respective number
+    private BitmapDescriptor createNumberedMarker(int number) {
+
+        int size = dp(44);
+
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        float center = size / 2f;
+        float radius = size * 0.43f;
+
+        // Marker background
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Color.parseColor("#B83B32"));
+
+        canvas.drawCircle(center, center, radius, paint);
+
+        // White border
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(dp(2));
+        paint.setColor(Color.WHITE);
+
+        canvas.drawCircle(center, center, radius, paint);
+
+        // Marker number
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Color.WHITE);
+        paint.setTypeface(
+                Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        );
+        paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTextSize(number >= 10 ? size * 0.31f : size * 0.42f);
+
+        Paint.FontMetrics metrics = paint.getFontMetrics();
+
+        float baseline = center - (metrics.ascent + metrics.descent) / 2f;
+
+        canvas.drawText(String.valueOf(number), center, baseline, paint);
+
+        return BitmapDescriptorFactory.fromBitmap(bitmap);
+    }
+
+
+    private void updateRouteStatus(String newStatus) {
+        if (currentRouteId == null) {
+            return;
+        }
+
+        startRouteButton.setEnabled(false);
+        completeRouteButton.setEnabled(false);
+        cancelRouteButton.setEnabled(false);
+
+        String timestampField = "COMPLETED".equals(newStatus) ? "completedAt" : "cancelledAt";
+
+        db.collection("routes")
+                .document(currentRouteId)
+                .update("status", newStatus, timestampField, FieldValue.serverTimestamp())
+                .addOnSuccessListener(this, unused -> {
+                    if ("COMPLETED".equals(newStatus)) {
+                        showToast(R.string.route_completed_success);
+                    } else {
+                        showToast(R.string.route_cancelled_success);
+                    }
+
+                    currentRouteId = null;
+                    currentRouteStatus = null;
+
+                    isLoadingScreen = true;
+                    loadCurrentRoute(currentUserId);
+                })
+                .addOnFailureListener(this, error -> {
+
+                    showToast(R.string.route_status_update_error);
+
+                    isLoadingScreen = false;
+                    loadCurrentRoute(currentUserId);
+                });
     }
 }

@@ -130,6 +130,17 @@
     <string name="route_collection_stops">Collection stops</string>
     <string name="route_no_stops">No collection stops available.</string>
     <string name="route_start_collection">Start collection</string>
+    <string name="route_complete_action">Complete route</string>
+    <string name="route_cancel_action">Cancel route</string>
+    <string name="route_complete_title">Complete route</string>
+    <string name="route_complete_confirmation">All stops have been resolved. Do you want to complete this route?</string>
+    <string name="route_cancel_title">Cancel route</string>
+    <string name="route_cancel_confirmation">Are you sure you want to cancel this route? You can create a new route afterwards.</string>
+    <string name="route_pending_stops_warning">All stops must be marked as COLLECTED or INCIDENT before completing the route.</string>
+    <string name="route_no_stops_to_complete">This route has no stops to complete.</string>
+    <string name="route_completed_success">Route completed successfully.</string>
+    <string name="route_cancelled_success">Route cancelled. You can now create another route.</string>
+    <string name="route_status_update_error">Could not update the route. Please try again.</string>
 
     <string-array name="waste_type_options">
         <item>Select waste type</item>

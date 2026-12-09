@@ -483,6 +483,31 @@
                     android:textColor="#FFFFFF"
                     android:backgroundTint="#475841" />
 
+                <Button
+                    android:id="@+id/ButtonCompleteRoute"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/route_complete_action"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:textColor="#FFFFFF"
+                    android:backgroundTint="#194832"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/ButtonCancelRoute"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="12dp"
+                    android:text="@string/route_cancel_action"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:textColor="#A94442"
+                    android:backgroundTint="#F4E4E2"
+                    android:visibility="gone" />
+
             </LinearLayout>
 
         </LinearLayout>
