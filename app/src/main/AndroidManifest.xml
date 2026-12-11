@@ -14,7 +14,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.SmartBin">
         <activity
-            android:name=".LoginActivity"
+            android:name=".activities.LoginActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -24,31 +24,31 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".RegisterActivity"
+            android:name=".activities.RegisterActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".HomeActivity"
+            android:name=".activities.HomeActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".AdminHomeActivity"
+            android:name=".activities.AdminHomeActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".RouteActivity"
+            android:name=".activities.RouteActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".ContainersActivity"
+            android:name=".activities.ContainersActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".ProfileActivity"
+            android:name=".activities.ProfileActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".HistoryActivity"
+            android:name=".activities.HistoryActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
@@ -57,7 +57,7 @@
             android:value="${MAPS_API_KEY}" />
 
         <activity
-            android:name=".SimulationActivity"
+            android:name=".activities.SimulationActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
     </application>

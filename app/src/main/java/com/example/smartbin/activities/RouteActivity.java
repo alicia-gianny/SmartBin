@@ -1,5 +1,7 @@
-package com.example.smartbin;
+package com.example.smartbin.activities;
 
+import com.example.smartbin.R;
+import com.example.smartbin.navigation.DriverNavigation;
 import com.google.firebase.functions.FirebaseFunctions;
 import com.google.firebase.functions.FirebaseFunctionsException;
 

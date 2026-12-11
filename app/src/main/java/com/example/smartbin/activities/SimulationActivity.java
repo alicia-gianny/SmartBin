@@ -1,5 +1,5 @@
 
-package com.example.smartbin;
+package com.example.smartbin.activities;
 
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -15,6 +15,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.smartbin.R;
 import com.google.firebase.Timestamp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;

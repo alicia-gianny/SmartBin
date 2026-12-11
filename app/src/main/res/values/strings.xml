@@ -212,6 +212,87 @@
     <string name="simulation_fill_format">%1$d%% full</string>
     <string name="simulation_open">Open IoT Simulator</string>
     <string name="simulation_ready">Simulation containers loaded successfully.</string>
-    
 
+    <!-- HISTORY ACTIVITY -->
+    <string name="history_title">Route History</string>
+    <string name="history_subtitle">Review your completed and cancelled collection routes.</string>
+    <string name="history_count_format">History records (%1$d)</string>
+    <string name="history_empty">No completed or cancelled routes were found.</string>
+    <string name="history_load_error">Could not load route history.</string>
+    <string name="history_metrics_format">Distance: %1$s  |  Stops: %2$s</string>
+    <string name="history_created_format">Created: %1$s</string>
+    <string name="history_completed_format">Completed: %1$s</string>
+    <string name="history_cancelled_format">Cancelled: %1$s</string>
+    <string name="history_date_unavailable">Date unavailable</string>
+    <string name="route_status_completed">COMPLETED</string>
+    <string name="route_status_cancelled">CANCELLED</string>
+
+    <!-- CONTAINERS ACTIVITY -->
+    <string name="containers_title">Waste Containers</string>
+    <string name="containers_subtitle">Consult container locations, fill levels and sensor information.</string>
+    <string name="containers_filter_label">Filter by waste type</string>
+    <string name="containers_refresh">Refresh Containers</string>
+    <string name="containers_count_format">Active containers (%1$d)</string>
+    <string name="containers_empty">No active containers were found.</string>
+    <string name="containers_no_filter_results">No containers found for this waste type.</string>
+    <string name="containers_load_error">Could not load containers.</string>
+    <string name="containers_fill_format">%1$d%% full</string>
+    <string name="containers_address_format">Address: %1$s</string>
+    <string name="containers_coordinates_format">Location: %1$.5f, %2$.5f</string>
+    <string name="containers_location_unavailable">Location unavailable</string>
+    <string name="containers_last_update_format">Last sensor update: %1$s</string>
+    <string name="containers_last_update_unknown">No sensor reading available</string>
+    <string name="containers_priority_urgent">URGENT</string>
+    <string name="containers_priority_normal">NORMAL</string>
+    <string name="containers_priority_low">LOW</string>
+
+    <string-array name="container_filter_options">
+        <item>All waste types</item>
+        <item>Paper and cardboard</item>
+        <item>Light packaging</item>
+        <item>Glass</item>
+        <item>Organic waste</item>
+        <item>Residual waste</item>
+    </string-array>
+
+    <!-- PROFILE ACTIVITY -->
+    <string name="profile_back">Back</string>
+    <string name="profile_title">My Profile</string>
+    <string name="profile_subtitle">Manage your personal information and account settings.</string>
+    <string name="profile_personal_information">Personal Information</string>
+    <string name="profile_first_name">First name</string>
+    <string name="profile_last_name">Last name</string>
+    <string name="profile_username">Username</string>
+    <string name="profile_phone">Phone</string>
+    <string name="profile_email">Email</string>
+    <string name="profile_account_status">Account status</string>
+    <string name="profile_role_driver">Driver</string>
+    <string name="profile_role_admin">Administrator</string>
+    <string name="profile_status_active">Active</string>
+    <string name="profile_status_inactive">Inactive</string>
+    <string name="profile_edit">Edit Profile</string>
+    <string name="profile_save">Save Changes</string>
+    <string name="profile_cancel">Discard Changes</string>
+    <string name="profile_security_title">Account Security</string>
+    <string name="profile_change_password">Change Password</string>
+    <string name="profile_logout">Log Out</string>
+
+    <string name="profile_load_error">Could not load profile information.</string>
+    <string name="profile_update_success">Profile updated successfully.</string>
+    <string name="profile_update_error">Could not update profile.</string>
+    <string name="profile_required_fields">Please complete all personal information fields.</string>
+
+    <string name="profile_password_title">Change Password</string>
+    <string name="profile_current_password">Current password</string>
+    <string name="profile_new_password">New password</string>
+    <string name="profile_confirm_password">Confirm new password</string>
+    <string name="profile_password_save">Update Password</string>
+    <string name="profile_password_success">Password updated successfully.</string>
+    <string name="profile_password_error">Could not update password.</string>
+    <string name="profile_password_mismatch">The new passwords do not match.</string>
+    <string name="profile_password_short">The new password must contain at least 6 characters.</string>
+    <string name="profile_password_same">The new password must be different from the current password.</string>
+    <string name="profile_current_password_required">Enter your current password.</string>
+    <string name="profile_logout_title">Log Out</string>
+    <string name="profile_logout_confirmation">Are you sure you want to log out?</string>
 </resources>
