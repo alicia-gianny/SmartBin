@@ -535,3 +535,479 @@ exports.generateOptimizedRoute = onCall(
       }
     },
 );
+
+// function to simulate the sensor readings
+
+exports.simulateSensorReadings = onCall(
+    {
+      region: FUNCTION_REGION,
+    },
+    async (request) => {
+      // AUTHENTICATION
+
+      const userId = request.auth ? request.auth.uid : null;
+
+      if (!userId) {
+        throw new HttpsError(
+            "unauthenticated",
+            "You must sign in to use the simulator.",
+        );
+      }
+
+      // VERIFY USER PROFILE
+
+      const profileDocument = await db
+          .collection("users")
+          .doc(userId)
+          .get();
+
+      if (!profileDocument.exists) {
+        throw new HttpsError(
+            "permission-denied",
+            "User profile not found.",
+        );
+      }
+
+      const profile = profileDocument.data();
+
+      if (
+        profile.active !== true ||
+        (profile.role !== "driver" && profile.role !== "admin")
+      ) {
+        throw new HttpsError(
+            "permission-denied",
+            "Only active drivers or administrators can use the simulator.",
+        );
+      }
+
+      // VALIDATE SIMULATION ACTION
+
+      const action = request.data ? request.data.action : null;
+
+      const allowedActions = [
+        "RANDOM_READINGS",
+        "INCREASE_FILL",
+        "RESET",
+      ];
+
+      if (!allowedActions.includes(action)) {
+        throw new HttpsError(
+            "invalid-argument",
+            "Invalid simulation action.",
+        );
+      }
+
+      // LOAD TEST CONTAINERS ONLY
+
+      const snapshot = await db
+          .collection("containers")
+          .where("isSimulation", "==", true)
+          .get();
+
+      if (snapshot.empty) {
+        throw new HttpsError(
+            "failed-precondition",
+            "No simulation containers were found.",
+        );
+      }
+
+      if (snapshot.size > 450) {
+        throw new HttpsError(
+            "resource-exhausted",
+            "Too many simulation containers.",
+        );
+      }
+
+      const batch = db.batch();
+      const updatedContainers = [];
+
+      // GENERATE SENSOR READINGS
+
+      snapshot.forEach((document)=>{
+        const container = document.data();
+        if (container.active!==true) {
+          return;
+        }
+
+        const currentLevel = container.fillLevel;
+
+        if (!Number.isInteger(currentLevel)||
+        currentLevel < 0 ||currentLevel > 100) {
+          throw new HttpsError(
+              "failed-precondition",
+              "Invalid fill level in container " + document.id,
+          );
+        }
+
+        let newLevel;
+
+        if (action==="RANDOM_READINGS") {
+          newLevel = Math.floor(Math.random() * 101);
+        } else if (action === "INCREASE_FILL") {
+          const increase = 5 + Math.floor(Math.random() * 11);
+          newLevel = Math.min(100, currentLevel + increase);
+        } else {
+          const initialLevel = container.initialFillLevel;
+          if (
+            !Number.isInteger(initialLevel) ||
+            initialLevel < 0 ||
+            initialLevel > 100
+          ) {
+            throw new HttpsError(
+                "failed-precondition",
+                "Invalid initial fill level in container " + document.id,
+            );
+          }
+
+          newLevel = initialLevel;
+        }
+
+        // UPDATE FIRESTORE DOCUMENT
+        batch.update(document.ref, {
+          fillLevel: newLevel,
+          lastSensorUpdate: FieldValue.serverTimestamp(),
+        });
+
+        updatedContainers.push({
+          id: document.id,
+          containerCode: container.containerCode || document.id,
+          fillLevel: newLevel,
+        });
+      });
+
+      if (updatedContainers.length === 0) {
+        throw new HttpsError(
+            "failed-precondition",
+            "No active simulation containers were found.",
+        );
+      }
+
+      await batch.commit();
+
+      // RETURN SIMULATION RESULT
+
+      return {
+        action: action,
+        updatedCount: updatedContainers.length,
+        containers: updatedContainers,
+      };
+    },
+);
+
+
+exports.processRouteExecution = onCall(
+    {
+      region: FUNCTION_REGION,
+    },
+    async (request) => {
+      try {
+        // AUTHENTICATION
+
+        const userId = request.auth ? request.auth.uid : null;
+
+        if (!userId) {
+          throw new HttpsError(
+              "unauthenticated",
+              "You must sign in to execute a route.",
+          );
+        }
+
+        // VALIDATE REQUEST
+
+        const data = request.data || {};
+        const routeId = data.routeId;
+        const action = data.action;
+
+        const allowedActions = [
+          "START",
+          "COLLECTED",
+          "INCIDENT",
+          "COMPLETE",
+          "CANCEL",
+        ];
+
+        if (
+          typeof routeId !== "string" ||
+          routeId.trim().length === 0 ||
+          !allowedActions.includes(action)
+        ) {
+          throw new HttpsError(
+              "invalid-argument",
+              "Invalid route ID or execution action.",
+          );
+        }
+
+        // VERIFY DRIVER PROFILE
+
+        const profileDocument = await db
+            .collection("users")
+            .doc(userId)
+            .get();
+
+        if (!profileDocument.exists) {
+          throw new HttpsError(
+              "permission-denied",
+              "User profile not found.",
+          );
+        }
+
+        const profile = profileDocument.data();
+
+        if (
+          profile.active !== true ||
+          profile.role !== "driver"
+        ) {
+          throw new HttpsError(
+              "permission-denied",
+              "Only active drivers can execute routes.",
+          );
+        }
+
+        // ROUTE REFERENCES
+
+        const routeReference = db
+            .collection("routes")
+            .doc(routeId);
+
+        const stopsReference = routeReference
+            .collection("stops");
+
+        // PROCESS ROUTE ATOMICALLY
+
+        const result = await db.runTransaction(
+            async (transaction) => {
+              // VERIFY ROUTE
+              const routeDocument =
+                  await transaction.get(routeReference);
+              if (!routeDocument.exists) {
+                throw new HttpsError(
+                    "not-found",
+                    "Route not found.",
+                );
+              }
+
+              const route = routeDocument.data();
+
+              if (route.driverId !== userId) {
+                throw new HttpsError(
+                    "permission-denied",
+                    "You cannot modify another driver's route.",
+                );
+              }
+
+              // START ROUTE
+
+              if (action === "START") {
+                if (route.status !== "PLANNED") {
+                  throw new HttpsError(
+                      "failed-precondition",
+                      "Only planned routes can be started.",
+                  );
+                }
+                transaction.update(routeReference, {
+                  status: "IN_PROGRESS",
+                  startedAt: FieldValue.serverTimestamp(),
+                });
+
+                return {
+                  action: action,
+                  status: "IN_PROGRESS",
+                };
+              }
+
+              // CANCEL ROUTE
+
+              if (action === "CANCEL") {
+                if (
+                  route.status !== "PLANNED" &&
+                  route.status !== "IN_PROGRESS"
+                ) {
+                  throw new HttpsError(
+                      "failed-precondition",
+                      "This route cannot be cancelled.",
+                  );
+                }
+                transaction.update(routeReference, {
+                  status: "CANCELLED",
+                  cancelledAt: FieldValue.serverTimestamp(),
+                });
+
+                return {
+                  action: action,
+                  status: "CANCELLED",
+                };
+              }
+
+              // OTHER ACTIONS REQUIRE AN ACTIVE ROUTE
+              if (route.status !== "IN_PROGRESS") {
+                throw new HttpsError(
+                    "failed-precondition",
+                    "The route must be in progress.",
+                );
+              }
+
+              // LOAD ALL ROUTE STOPS
+
+              const stopsSnapshot =
+                  await transaction.get(stopsReference);
+              const stopDocuments = stopsSnapshot.docs;
+              if (stopDocuments.length === 0) {
+                throw new HttpsError(
+                    "failed-precondition",
+                    "The route has no stops.",
+                );
+              }
+
+              // COMPLETE ROUTE
+              if (action === "COMPLETE") {
+                const unresolvedStops = stopDocuments.filter(
+                    (document) => {
+                      const status = document.get("status");
+                      return status !== "COLLECTED" &&
+                          status !== "INCIDENT";
+                    },
+                );
+
+                if (unresolvedStops.length > 0) {
+                  throw new HttpsError(
+                      "failed-precondition",
+                      "All route stops must be resolved first.",
+                  );
+                }
+
+                transaction.update(routeReference, {
+                  status: "COMPLETED",
+                  completedAt: FieldValue.serverTimestamp(),
+                });
+
+                return {
+                  action: action,
+                  status: "COMPLETED",
+                  stopCount: stopDocuments.length,
+                };
+              }
+
+              // FIND NEXT PENDING STOP
+
+              const pendingStops = stopDocuments
+                  .filter(
+                      (document) =>
+                        document.get("status") === "PENDING",
+                  )
+                  .sort(
+                      (first, second) =>
+                        first.get("sequence") -
+                        second.get("sequence"),
+                  );
+
+              if (pendingStops.length === 0) {
+                throw new HttpsError(
+                    "failed-precondition",
+                    "There are no pending stops.",
+                );
+              }
+
+              const nextStop = pendingStops[0];
+              const stopData = nextStop.data();
+
+              const containerId = stopData.containerId;
+
+              if (
+                typeof containerId !== "string" ||
+                containerId.length === 0
+              ) {
+                throw new HttpsError(
+                    "failed-precondition",
+                    "The stop has no valid container ID.",
+                );
+              }
+
+              // VERIFY SIMULATION CONTAINER
+
+              const containerReference = db
+                  .collection("containers")
+                  .doc(containerId);
+
+              const containerDocument =
+                  await transaction.get(containerReference);
+
+              if (!containerDocument.exists) {
+                throw new HttpsError(
+                    "not-found",
+                    "Container not found.",
+                );
+              }
+
+              const container = containerDocument.data();
+
+              if (container.isSimulation !== true) {
+                throw new HttpsError(
+                    "permission-denied",
+                    "This execution simulator only processes test containers.",
+                );
+              }
+
+              if (container.active !== true) {
+                throw new HttpsError(
+                    "failed-precondition",
+                    "The container is not active.",
+                );
+              }
+
+              // REGISTER COLLECTION
+
+              // REGISTER COLLECTION
+
+              if (action === "COLLECTED") {
+                transaction.update(nextStop.ref, {
+                  status: "COLLECTED",
+                  collectedAt: FieldValue.serverTimestamp(),
+                  processedBy: userId,
+                });
+
+                transaction.update(containerReference, {
+                  fillLevel: 0,
+                  lastCollectionAt: FieldValue.serverTimestamp(),
+                });
+              }
+
+              // REGISTER INCIDENT
+              if (action === "INCIDENT") {
+                transaction.update(nextStop.ref, {
+                  status: "INCIDENT",
+                  incidentAt: FieldValue.serverTimestamp(),
+                  incidentNote: "Simulated incident.",
+                  processedBy: userId,
+                });
+              }
+              return {
+                action: action,
+                status: action,
+                stopId: nextStop.id,
+                containerId: containerId,
+                containerCode:
+                    stopData.containerCode || containerId,
+                sequence: stopData.sequence,
+                remainingPendingStops: pendingStops.length - 1,
+                fillLevel: action === "COLLECTED" ? 0 : container.fillLevel,
+              };
+            },
+        );
+
+        return result;
+      } catch (error) {
+        if (error instanceof HttpsError) {
+          throw error;
+        }
+        console.error(
+            "Route execution failed:",
+            error,
+        );
+
+        throw new HttpsError(
+            "internal",
+            "An unexpected error occurred during route execution.",
+        );
+      }
+    },
+);

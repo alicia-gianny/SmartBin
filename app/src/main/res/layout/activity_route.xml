@@ -484,6 +484,30 @@
                     android:backgroundTint="#475841" />
 
                 <Button
+                    android:id="@+id/ButtonSimulateCollection"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/route_simulate_collection"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:backgroundTint="#475841"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/ButtonSimulateIncident"
+                    android:layout_width="match_parent"
+                    android:layout_height="50dp"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/route_simulate_incident"
+                    android:textColor="#475841"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:backgroundTint="#E6EBEE"
+                    android:visibility="gone" />
+
+                <Button
                     android:id="@+id/ButtonCompleteRoute"
                     android:layout_width="match_parent"
                     android:layout_height="50dp"

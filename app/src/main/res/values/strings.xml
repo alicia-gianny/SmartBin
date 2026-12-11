@@ -141,6 +141,13 @@
     <string name="route_completed_success">Route completed successfully.</string>
     <string name="route_cancelled_success">Route cancelled. You can now create another route.</string>
     <string name="route_status_update_error">Could not update the route. Please try again.</string>
+    <string name="route_simulate_collection">Simulate Next Collection</string>
+    <string name="route_simulate_incident">Simulate Incident</string>
+    <string name="route_incident_title">Register an incident</string>
+    <string name="route_incident_confirmation">Do you want to simulate an incident at the next pending stop? The container fill level will remain unchanged.</string>
+    <string name="route_simulation_collected">Container %1$s collected. Fill level reset to 0%%.</string>
+    <string name="route_simulation_incident">Incident registered for container %1$s. Fill level unchanged.</string>
+    <string name="route_action_error">Could not process route action.</string>
 
     <string-array name="waste_type_options">
         <item>Select waste type</item>
@@ -178,5 +185,33 @@
     <string name="route_map_marker_title">Stop %1$d - %2$s</string>
 
     <string name="route_optimization_success">Route generated successfully!</string>
+
+    <!-- SIMULATION ACTIVITY STRINGS -->
+
+    <string name="simulation_header">SmartBin | IoT Simulator</string>
+    <string name="simulation_back">Back</string>
+    <string name="simulation_title">IoT Network Simulator</string>
+    <string name="simulation_subtitle">Simulate sensor readings from smart waste containers.</string>
+    <string name="simulation_controls_title">Simulation Controls</string>
+    <string name="simulation_description">Only containers marked as simulation devices will be modified.</string>
+    <string name="simulation_generate_readings">Generate Sensor Readings</string>
+    <string name="simulation_increase_fill">Simulate Filling Increase</string>
+    <string name="simulation_reset">Reset Test Containers</string>
+    <string name="simulation_count_format">Simulation containers (%1$d)</string>
+    <string name="simulation_loading">Loading simulation containers...</string>
+    <string name="simulation_no_containers">No simulation containers were found.</string>
+    <string name="simulation_action_success">%1$d containers updated successfully.</string>
+    <string name="simulation_action_error">Could not execute the simulation.</string>
+    <string name="simulation_last_update">Last sensor update: %1$s</string>
+    <string name="simulation_last_update_unknown">No sensor reading recorded</string>
+    <string name="simulation_priority_urgent">URGENT</string>
+    <string name="simulation_priority_normal">NORMAL</string>
+    <string name="simulation_priority_low">LOW</string>
+    <string name="simulation_active">ACTIVE</string>
+    <string name="simulation_inactive">INACTIVE</string>
+    <string name="simulation_fill_format">%1$d%% full</string>
+    <string name="simulation_open">Open IoT Simulator</string>
+    <string name="simulation_ready">Simulation containers loaded successfully.</string>
+    
 
 </resources>

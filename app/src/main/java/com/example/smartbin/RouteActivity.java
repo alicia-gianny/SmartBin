@@ -5,13 +5,13 @@ import com.google.firebase.functions.FirebaseFunctionsException;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
@@ -72,6 +72,11 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
     private Button startRouteButton;
     private Button completeRouteButton;
     private Button cancelRouteButton;
+    private Button simulateCollectionButton;
+    private Button simulateIncidentButton;
+    private boolean isProcessingRouteAction = false;
+    private boolean hasPendingStops = false;
+    private boolean allStopsResolved = false;
     private LinearLayout profileButton;
     private LinearLayout routeSetupLayout;
     private LinearLayout searchResultsLayout;
@@ -145,6 +150,10 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
         startRouteButton.setEnabled(false);
         optimizeRouteButton.setEnabled(false);
         mapContainer = findViewById(R.id.MapContainer);
+        completeRouteButton = findViewById(R.id.ButtonCompleteRoute);
+        cancelRouteButton = findViewById(R.id.ButtonCancelRoute);
+        simulateCollectionButton = findViewById(R.id.ButtonSimulateCollection);
+        simulateIncidentButton = findViewById(R.id.ButtonSimulateIncident);
         completeRouteButton = findViewById(R.id.ButtonCompleteRoute);
         cancelRouteButton = findViewById(R.id.ButtonCancelRoute);
     }
@@ -231,11 +240,12 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
         findContainersButton.setOnClickListener(v -> findEligibleContainers());
         optimizeRouteButton.setOnClickListener(v -> generateOptimizedRoute());
         startRouteButton.setOnClickListener(v -> startCurrentRoute());
+        simulateCollectionButton.setOnClickListener(v -> simulateNextCollection());
+        simulateIncidentButton.setOnClickListener(v -> simulateNextIncident());
         completeRouteButton.setOnClickListener(v -> completeCurrentRoute());
         cancelRouteButton.setOnClickListener(v -> cancelCurrentRoute());
     }
     private void loadCurrentRoute(String userId) {
-
         db.collection("routes")
                 .whereEqualTo("driverId", userId)
                 .get()
@@ -260,7 +270,6 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
                 });
     }
     private DocumentSnapshot findCurrentRoute(QuerySnapshot snapshot) {
-
         DocumentSnapshot selectedRoute = null;
         int bestPriority = 0;
         long newestDate = Long.MIN_VALUE;
@@ -293,7 +302,6 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
         return 0;
     }
     private void displayCurrentRoute(DocumentSnapshot document) {
-
         currentRouteId = document.getId();
         currentRouteStatus = document.getString("status");
         currentEncodedPolyline = document.getString("encodedPolyline");
@@ -346,19 +354,7 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
         } else {
             routeDurationText.setText("—");
         }
-
-        boolean isPlanned = "PLANNED".equals(currentRouteStatus);
-        boolean isInProgress = "IN_PROGRESS".equals(currentRouteStatus);
-
-        startRouteButton.setVisibility(isPlanned ? Button.VISIBLE : Button.GONE);
-        startRouteButton.setEnabled(isPlanned);
-        completeRouteButton.setVisibility(isInProgress ? Button.VISIBLE : Button.GONE);
-        completeRouteButton.setEnabled(isInProgress);
-        cancelRouteButton.setVisibility((isPlanned || isInProgress) ? Button.VISIBLE : Button.GONE);
-        cancelRouteButton.setEnabled(isPlanned || isInProgress);
-        if (isPlanned) {
-            startRouteButton.setText(R.string.route_start_collection);
-        }
+        updateRouteActionButtons();
     }
     private void loadRouteStops(String routeId) {
 
@@ -373,7 +369,20 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
                     routeMapPoints.clear();
 
                     List<DocumentSnapshot> stops = snapshot.getDocuments();
+                    hasPendingStops = false;
+                    allStopsResolved = !stops.isEmpty();
 
+                    for (DocumentSnapshot stop : stops) {
+                        String status = stop.getString("status");
+                        if ("PENDING".equals(status)) {
+                            hasPendingStops = true;
+                        }
+                        if (!"COLLECTED".equals(status) && !"INCIDENT".equals(status)) {
+                            allStopsResolved = false;
+                        }
+                    }
+
+                    updateRouteActionButtons();
                     routeStopCountText.setText(String.valueOf(stops.size()));
 
                     if (stops.isEmpty()) {
@@ -903,94 +912,132 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
         candidateContainersLayout.addView(card);
     }
     private void startCurrentRoute() {
+        processRouteAction("START");
+    }
 
-        if (currentRouteId == null || !"PLANNED".equals(currentRouteStatus)) {
-            return;
-        }
+    private void simulateNextCollection() {
+        processRouteAction("COLLECTED");
+    }
 
-        startRouteButton.setEnabled(false);
+    private void simulateNextIncident() {
 
-        db.collection("routes")
-                .document(currentRouteId)
-                .update("status", "IN_PROGRESS")
-                .addOnSuccessListener(this, unused -> {
-                    currentRouteStatus = "IN_PROGRESS";
-                    routeStatusText.setText(R.string.route_status_in_progress);
-                    startRouteButton.setVisibility(Button.GONE);
-                    completeRouteButton.setVisibility(Button.VISIBLE);
-                    completeRouteButton.setEnabled(true);
-                    cancelRouteButton.setVisibility(Button.VISIBLE);
-                    cancelRouteButton.setEnabled(true);
-                    showToast(R.string.route_started_success);
-                })
-                .addOnFailureListener(this, error -> {
-                    startRouteButton.setEnabled(true);
-                    showToast(R.string.route_start_error);
-                });
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.route_incident_title)
+                .setMessage(R.string.route_incident_confirmation)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(
+                        R.string.route_simulate_incident,
+                        (dialog, which) -> processRouteAction("INCIDENT")).show();
     }
     private void cancelCurrentRoute() {
-        if (currentRouteId == null || (!"PLANNED".equals(currentRouteStatus) && !"IN_PROGRESS".equals(currentRouteStatus))) {
-            return;
-        }
+
         new AlertDialog.Builder(this)
                 .setTitle(R.string.route_cancel_title)
                 .setMessage(R.string.route_cancel_confirmation)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(
-                        R.string.route_cancel_action, (dialog, which) -> updateRouteStatus("CANCELLED")).show();
+                        R.string.route_cancel_action,
+                        (dialog, which) ->
+                                processRouteAction("CANCEL")
+                )
+                .show();
     }
     private void completeCurrentRoute() {
 
-        if (currentRouteId == null || !"IN_PROGRESS".equals(currentRouteStatus)) {
+        if (!allStopsResolved) {
+            showToast(R.string.route_pending_stops_warning);
             return;
         }
 
-        completeRouteButton.setEnabled(false);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.route_complete_title)
+                .setMessage(R.string.route_complete_confirmation)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(
+                        R.string.route_complete_action,
+                        (dialog, which) ->
+                                processRouteAction("COMPLETE")
+                )
+                .show();
+    }
 
-        db.collection("routes")
-                .document(currentRouteId)
-                .collection("stops")
-                .get()
-                .addOnSuccessListener(this, snapshot -> {
+    private void processRouteAction(String action) {
+        if (isProcessingRouteAction || currentRouteId == null || currentUserId == null) {
+            return;
+        }
 
-                    if (snapshot.isEmpty()) {
-                        completeRouteButton.setEnabled(true);
-                        showToast(R.string.route_no_stops_to_complete);
-                        return;
-                    }
+        isProcessingRouteAction = true;
+        updateRouteActionButtons();
 
-                    boolean allStopsResolved = true;
+        Map<String, Object> data = new HashMap<>();
+        data.put("routeId", currentRouteId);
+        data.put("action", action);
 
-                    for (DocumentSnapshot stop : snapshot.getDocuments()) {
-                        String status = stop.getString("status");
-                        if (!"COLLECTED".equals(status) && !"INCIDENT".equals(status)) {
-                            allStopsResolved = false;
+        functions
+                .getHttpsCallable("processRouteExecution")
+                .call(data)
+                .addOnSuccessListener(this, result -> {
+
+                    isProcessingRouteAction = false;
+
+                    Map<?, ?> response = result.getData() instanceof Map
+                            ? (Map<?, ?>) result.getData()
+                            : null;
+
+                    String containerCode = response != null && response.get("containerCode") != null
+                            ? response.get("containerCode").toString()
+                            : "";
+
+                    switch (action) {
+                        case "START": showToast(R.string.route_started_success);
                             break;
-                        }
+                        case "COLLECTED":
+                            Toast.makeText(this,
+                                    getString(R.string.route_simulation_collected, containerCode), Toast.LENGTH_LONG).show();
+                            break;
+                        case "INCIDENT":
+                            Toast.makeText(this,
+                                    getString(R.string.route_simulation_incident, containerCode), Toast.LENGTH_LONG).show();
+                            break;
+                        case "COMPLETE":
+                            showToast(R.string.route_completed_success);
+                            break;
+                        case "CANCEL":
+                            showToast(R.string.route_cancelled_success);
+                            break;
                     }
 
-                    if (!allStopsResolved) {
-                        completeRouteButton.setEnabled(true);
-                        showToast(R.string.route_pending_stops_warning);
-                        return;
-                    }
-
-                    completeRouteButton.setEnabled(true);
-
-                    new AlertDialog.Builder(this)
-                            .setTitle(R.string.route_complete_title)
-                            .setMessage(R.string.route_complete_confirmation)
-                            .setNegativeButton(
-                                    android.R.string.cancel,
-                                    null
-                            )
-                            .setPositiveButton(
-                                    R.string.route_complete_action,
-                                    (dialog, which) -> updateRouteStatus("COMPLETED")).show();
+                    // Reload route and stop information from Firestore.
+                    loadCurrentRoute(currentUserId);
                 })
                 .addOnFailureListener(this, error -> {
-                    completeRouteButton.setEnabled(true);
-                    showToast(R.string.route_status_update_error);
+
+                    isProcessingRouteAction = false;
+                    updateRouteActionButtons();
+
+                    String message = error.getMessage();
+
+                    if (error instanceof FirebaseFunctionsException) {
+
+                        FirebaseFunctionsException functionError =
+                                (FirebaseFunctionsException) error;
+
+                        message = functionError.getMessage();
+                    }
+
+                    Toast.makeText(
+                            this,
+                            message != null
+                                    ? message
+                                    : getString(R.string.route_action_error),
+                            Toast.LENGTH_LONG
+                    ).show();
+
+                    android.util.Log.e(
+                            "RouteActivity",
+                            "Route execution failed: " + action,
+                            error
+                    );
                 });
     }
 
@@ -1008,6 +1055,14 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
         currentEncodedPolyline = null;
         collectionDepotPosition = null;
         collectionDepotName = null;
+        hasPendingStops = false;
+        allStopsResolved = false;
+        isProcessingRouteAction = false;
+        startRouteButton.setVisibility(View.GONE);
+        simulateCollectionButton.setVisibility(View.GONE);
+        simulateIncidentButton.setVisibility(View.GONE);
+        completeRouteButton.setVisibility(View.GONE);
+        cancelRouteButton.setVisibility(View.GONE);
 
         if (isMapReady && googleMap != null) {
             googleMap.clear();
@@ -1019,6 +1074,21 @@ public class RouteActivity extends AppCompatActivity implements OnMapReadyCallba
         routeStopsLayout.addView(noStopsText);
         wasteTypeSpinner.setSelection(0);
     }
+    private void updateRouteActionButtons() {
+        boolean isPlanned = "PLANNED".equals(currentRouteStatus);
+        boolean isInProgress = "IN_PROGRESS".equals(currentRouteStatus);
+        startRouteButton.setVisibility(isPlanned ? View.VISIBLE : View.GONE);
+        startRouteButton.setEnabled(isPlanned && !isProcessingRouteAction);
+        simulateCollectionButton.setVisibility(isInProgress ? View.VISIBLE : View.GONE);
+        simulateCollectionButton.setEnabled(isInProgress && hasPendingStops && !isProcessingRouteAction);
+        simulateIncidentButton.setVisibility(isInProgress ? View.VISIBLE : View.GONE);
+        simulateIncidentButton.setEnabled(isInProgress && hasPendingStops && !isProcessingRouteAction);
+        completeRouteButton.setVisibility(isInProgress ? View.VISIBLE : View.GONE);
+        completeRouteButton.setEnabled(isInProgress && allStopsResolved && !isProcessingRouteAction);
+        cancelRouteButton.setVisibility((isPlanned || isInProgress) ? View.VISIBLE : View.GONE);
+        cancelRouteButton.setEnabled((isPlanned || isInProgress) && !isProcessingRouteAction);
+    }
+
     // ROUTES API -> route geometry formatted as Encode Polyline.
     // this function decode this sequence to get the geographic coordinates
     private List<LatLng> decodePolyline(String encoded) {

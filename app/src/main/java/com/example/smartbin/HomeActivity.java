@@ -77,6 +77,11 @@ public class HomeActivity extends AppCompatActivity {
         navHistory = findViewById(R.id.NavHistory);
 
         consultRouteButton = findViewById(R.id.ButtonConsultRoute);
+
+        findViewById(R.id.ButtonOpenSimulation).setOnClickListener(v -> {
+            Intent intent = new Intent(HomeActivity.this, SimulationActivity.class);
+            startActivity(intent);
+        });
     }
 
     @Override

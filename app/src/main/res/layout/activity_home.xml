@@ -373,6 +373,15 @@
                     android:textStyle="bold"
                     android:textColor="#FFFFFF"
                     android:backgroundTint="#475841" />
+                <Button
+                    android:id="@+id/ButtonOpenSimulation"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/simulation_open"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:backgroundTint="#475841" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>
