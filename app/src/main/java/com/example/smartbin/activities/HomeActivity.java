@@ -10,20 +10,17 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.smartbin.R;
+import com.example.smartbin.models.HomeDashboard;
 import com.example.smartbin.navigation.DriverNavigation;
-import com.google.firebase.Timestamp;
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.QuerySnapshot;
+import com.example.smartbin.services.AuthService;
+import com.example.smartbin.services.HomeService;
 
 import java.util.Calendar;
 
 public class HomeActivity extends AppCompatActivity {
 
-    private FirebaseAuth auth;
-    private FirebaseFirestore db;
+    private AuthService authService;
+    private HomeService homeService;
     private TextView welcomeName;
     private TextView pendingStops;
     private TextView urgentContainers;
@@ -40,49 +37,41 @@ public class HomeActivity extends AppCompatActivity {
     private LinearLayout navHistory;
     private Button consultRouteButton;
     private boolean isLoadingHomeData = false;
-    private int pendingHomeRequests = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_home);
+
+        authService = new AuthService();
+        homeService = new HomeService();
+
         DriverNavigation.setup(this, R.id.NavHome);
 
-        auth = FirebaseAuth.getInstance();
-        db = FirebaseFirestore.getInstance();
-
-        // functions for HomeActivity
         initializeViews();
         setupNavigation();
         showNoRoute();
     }
 
     private void initializeViews() {
-
         welcomeName = findViewById(R.id.TextViewWelcomeName);
         pendingStops = findViewById(R.id.TextViewPendingStops);
         urgentContainers = findViewById(R.id.TextViewUrgentContainers);
-
         routeName = findViewById(R.id.TextViewRouteName);
         routeWasteType = findViewById(R.id.TextViewRouteWasteType);
         routeDistance = findViewById(R.id.TextViewRouteDistance);
         routeDuration = findViewById(R.id.TextViewRouteDuration);
-
         emptyRouteLayout = findViewById(R.id.LinearLayoutEmptyRoute);
         routeDetailsLayout = findViewById(R.id.LinearLayoutRouteDetails);
-
         profileButton = findViewById(R.id.ButtonProfile);
-
         navHome = findViewById(R.id.NavHome);
         navRoute = findViewById(R.id.NavRoute);
         navContainers = findViewById(R.id.NavContainers);
         navHistory = findViewById(R.id.NavHistory);
-
         consultRouteButton = findViewById(R.id.ButtonConsultRoute);
 
         findViewById(R.id.ButtonOpenSimulation).setOnClickListener(v -> {
-            Intent intent = new Intent(HomeActivity.this, SimulationActivity.class);
-            startActivity(intent);
+            Intent intent = new Intent(HomeActivity.this, SimulationActivity.class);startActivity(intent);
         });
     }
 
@@ -107,61 +96,73 @@ public class HomeActivity extends AppCompatActivity {
             return;
         }
 
-        FirebaseUser user = auth.getCurrentUser();
-
-        if (user == null) {
+        if (authService.getCurrentUser() == null) {
             redirectToLogin(getString(R.string.home_session_expired));
             return;
         }
 
         isLoadingHomeData = true;
 
-        String userId = user.getUid();
+        String userId = authService.getCurrentUser().getUid();
 
-        db.collection("users")
-                .document(userId)
-                .get()
-                .addOnSuccessListener(this, document -> {
+        homeService.loadDashboard(userId, new HomeService.HomeCallback() {
 
-                    if (!document.exists()) {
-                        redirectToLogin(getString(R.string.home_profile_missing));
-                        return;
+                    @Override
+                    public void onSuccess(HomeDashboard dashboard) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+
+                        isLoadingHomeData = false;
+                        displayDashboard(dashboard);
                     }
 
-                    Boolean active = document.getBoolean("active");
-                    String role = document.getString("role");
-
-                    if (!Boolean.TRUE.equals(active)) {
-                        redirectToLogin(getString(R.string.home_account_inactive));
-                        return;
+                    @Override
+                    public void onFailure(String errorCode, Exception error) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        isLoadingHomeData = false;
+                        handleHomeError(errorCode);
                     }
+                }
+        );
+    }
 
-                    if ("admin".equals(role)) {
-                        redirectToAdmin();
-                        return;
-                    }
+    private void displayDashboard(HomeDashboard dashboard) {
 
-                    if (!"driver".equals(role)) {
-                        redirectToLogin(getString(R.string.home_invalid_role));
-                        return;
-                    }
+        displayWelcomeMessage(dashboard.getFirstName());
+        HomeDashboard.RouteInfo route = dashboard.getCurrentRoute();
 
-                    String firstName = document.getString("firstName");
-                    displayWelcomeMessage(firstName);
-                    loadCurrentRoute(userId);
-                })
-                .addOnFailureListener(this, error -> {
-                    isLoadingHomeData = false;
-                    Toast.makeText(this, R.string.home_profile_error, Toast.LENGTH_LONG).show();
-                });
+        if (route == null) {
+            showNoRoute();
+            return;
+        }
+
+        displayRoute(route);
+
+        Integer pendingCount = dashboard.getPendingStops();
+        Integer urgentCount = dashboard.getUrgentContainers();
+
+        pendingStops.setText(
+                pendingCount != null
+                        ? String.valueOf(pendingCount)
+                        : "—"
+        );
+
+        urgentContainers.setText(
+                urgentCount != null
+                        ? String.valueOf(urgentCount)
+                        : "—"
+        );
     }
 
     private void displayWelcomeMessage(String firstName) {
-
         if (firstName == null || firstName.trim().isEmpty()) {
             welcomeName.setText(R.string.home_welcome_default);
             return;
         }
+
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         int greetingResource;
 
@@ -172,116 +173,27 @@ public class HomeActivity extends AppCompatActivity {
         } else {
             greetingResource = R.string.home_greeting_evening;
         }
-
         welcomeName.setText(getString(greetingResource, firstName));
     }
 
-    private void loadCurrentRoute(String userId) {
-
-        db.collection("routes")
-                .whereEqualTo("driverId", userId)
-                .get()
-                .addOnSuccessListener(this, snapshot -> {
-
-                    DocumentSnapshot currentRoute =
-                            findCurrentRoute(snapshot);
-
-                    if (currentRoute == null) {
-                        showNoRoute();
-                        isLoadingHomeData = false;
-                        return;
-                    }
-
-                    displayRoute(currentRoute);
-                    String routeId = currentRoute.getId();
-                    String wasteType = currentRoute.getString("wasteType");
-
-                    pendingHomeRequests = 1;
-
-                    loadPendingStops(routeId);
-
-                    if (wasteType != null && !wasteType.isEmpty()) {
-                        pendingHomeRequests++;
-                        loadUrgentContainers(wasteType);
-                    } else {
-                        urgentContainers.setText("—");
-                    }
-
-                })
-                .addOnFailureListener(this, error -> {
-                    isLoadingHomeData = false;
-                    Toast.makeText(this, R.string.home_route_error, Toast.LENGTH_LONG).show();
-                });
-    }
-
-    private DocumentSnapshot findCurrentRoute(QuerySnapshot snapshot) {
-
-        DocumentSnapshot selectedRoute = null;
-
-        int bestPriority = 0;
-        long bestDate = Long.MIN_VALUE;
-
-        for (DocumentSnapshot document : snapshot.getDocuments()) {
-
-            String status = document.getString("status");
-
-            int priority = getRoutePriority(status);
-
-            if (priority == 0) {
-                continue;
-            }
-
-            Timestamp timestamp = document.getTimestamp("date");
-
-            long routeDate = timestamp != null
-                    ? timestamp.toDate().getTime()
-                    : 0L;
-
-            if (priority > bestPriority ||
-                    (priority == bestPriority && routeDate > bestDate)) {
-
-                selectedRoute = document;
-                bestPriority = priority;
-                bestDate = routeDate;
-            }
-        }
-
-        return selectedRoute;
-    }
-
-    private int getRoutePriority(String status) {
-        if ("IN_PROGRESS".equals(status)) {
-            return 2;
-        }
-        if ("PLANNED".equals(status)) {
-            return 1;
-        }
-        return 0;
-    }
-
-    private void displayRoute(DocumentSnapshot document) {
-
+    private void displayRoute(HomeDashboard.RouteInfo route) {
         emptyRouteLayout.setVisibility(LinearLayout.GONE);
         routeDetailsLayout.setVisibility(LinearLayout.VISIBLE);
-
-        String name = document.getString("routeName");
-
+        String name = route.getRouteName();
         if (name == null || name.trim().isEmpty()) {
-            name = getString(R.string.home_route_fallback, document.getId());
+            name = getString(R.string.home_route_fallback, route.getRouteId());
         }
 
         routeName.setText(name);
+        routeWasteType.setText(getString(R.string.home_collection_type_format, getWasteTypeName(route.getWasteType())));
 
-        String wasteType = document.getString("wasteType");
-
-        routeWasteType.setText(getString(R.string.home_collection_type_format, getWasteTypeName(wasteType)));
-
-        Number distance = getNumber(document, "totalDistance");
-        Number duration = getNumber(document, "estimatedDuration");
+        Number distance = route.getTotalDistance();
+        Number duration = route.getEstimatedDuration();
 
         if (distance != null) {
             double distanceKm = distance.doubleValue() / 1000.0;
             routeDistance.setText(getString(R.string.home_distance_value, distanceKm));
+
         } else {
             routeDistance.setText("—");
         }
@@ -294,18 +206,6 @@ public class HomeActivity extends AppCompatActivity {
         consultRouteButton.setText(R.string.home_view_route);
     }
 
-    private Number getNumber(
-            DocumentSnapshot document,
-            String field) {
-
-        Object value = document.get(field);
-
-        if (value instanceof Number) {
-            return (Number) value;
-        }
-        return null;
-    }
-
     private String getWasteTypeName(String wasteType) {
 
         if (wasteType == null) {
@@ -313,31 +213,23 @@ public class HomeActivity extends AppCompatActivity {
         }
 
         switch (wasteType) {
-
             case "PAPER_CARTON":
                 return getString(R.string.waste_type_paper);
-
             case "LIGHT_PACKAGING":
                 return getString(R.string.waste_type_packaging);
-
             case "GLASS":
                 return getString(R.string.waste_type_glass);
-
             case "BIOWASTE":
                 return getString(R.string.waste_type_biowaste);
-
             case "RESIDUAL":
                 return getString(R.string.waste_type_residual);
-
             default:
                 return wasteType;
         }
     }
 
     private String formatDuration(long seconds) {
-
         long totalMinutes = seconds / 60;
-
         long hours = totalMinutes / 60;
         long minutes = totalMinutes % 60;
 
@@ -348,65 +240,6 @@ public class HomeActivity extends AppCompatActivity {
         return getString(R.string.home_duration_minutes_format, minutes);
     }
 
-    private void loadPendingStops(String routeId) {
-
-        db.collection("routes")
-                .document(routeId)
-                .collection("stops")
-                .whereEqualTo("status", "PENDING")
-                .get()
-                .addOnSuccessListener(this, snapshot -> {
-                    pendingStops.setText(String.valueOf(snapshot.size()));
-                    finishHomeRequest();
-                })
-                .addOnFailureListener(this, error -> {
-                    pendingStops.setText("—");
-                    Toast.makeText(this, R.string.home_stops_error, Toast.LENGTH_SHORT).show();
-                    finishHomeRequest();
-                });
-    }
-
-    private void loadUrgentContainers(String wasteType) {
-
-        db.collection("containers")
-                .whereEqualTo("wasteType", wasteType)
-                .get()
-                .addOnSuccessListener(this, snapshot -> {
-
-                    int urgentCount = 0;
-
-                    for (DocumentSnapshot document : snapshot.getDocuments()) {
-
-                        Boolean active = document.getBoolean("active");
-                        Number fillLevel = getNumber(document, "fillLevel");
-
-                        if (Boolean.TRUE.equals(active)
-                                && fillLevel != null
-                                && fillLevel.intValue() >= 65) {
-                            urgentCount++;
-                        }
-                    }
-
-                    urgentContainers.setText(
-                            String.valueOf(urgentCount)
-                    );
-
-                    finishHomeRequest();
-                })
-                .addOnFailureListener(this, error -> {
-                    urgentContainers.setText("—");
-                    Toast.makeText(this, R.string.home_containers_error, Toast.LENGTH_SHORT).show();
-                    finishHomeRequest();
-                });
-    }
-
-    private void finishHomeRequest() {
-        pendingHomeRequests--;
-        if (pendingHomeRequests <= 0) {
-            isLoadingHomeData = false;
-        }
-    }
-
     private void showNoRoute() {
         emptyRouteLayout.setVisibility(LinearLayout.VISIBLE);
         routeDetailsLayout.setVisibility(LinearLayout.GONE);
@@ -415,25 +248,54 @@ public class HomeActivity extends AppCompatActivity {
         consultRouteButton.setText(R.string.home_plan_route);
     }
 
+    private void handleHomeError(String errorCode) {
+
+        if (HomeService.ADMIN_ROLE.equals(errorCode)) {
+            redirectToAdmin();
+            return;
+        }
+
+        if (HomeService.PROFILE_NOT_FOUND.equals(errorCode)) {
+            redirectToLogin(getString(R.string.home_profile_missing));
+            return;
+        }
+
+        if (HomeService.ACCOUNT_INACTIVE.equals(errorCode)) {
+            redirectToLogin(getString(R.string.home_account_inactive));
+            return;
+        }
+
+        if (HomeService.INVALID_ROLE.equals(errorCode)) {
+            redirectToLogin(getString(R.string.home_invalid_role));
+            return;
+        }
+
+        Toast.makeText(
+                this,
+                R.string.home_profile_error,
+                Toast.LENGTH_LONG
+        ).show();
+    }
+
     private void navigateTo(Class<?> destination) {
         Intent intent = new Intent(this, destination);
         startActivity(intent);
     }
 
     private void redirectToLogin(String message) {
-        auth.signOut();
+        authService.signOut();
         isLoadingHomeData = false;
+
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
 
         Intent intent = new Intent(this, LoginActivity.class);
-
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-
         startActivity(intent);
         finish();
     }
 
     private void redirectToAdmin() {
+
         isLoadingHomeData = false;
         Intent intent = new Intent(this, AdminHomeActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);

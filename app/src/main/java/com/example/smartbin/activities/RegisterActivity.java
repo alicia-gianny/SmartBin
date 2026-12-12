@@ -6,25 +6,20 @@ import android.util.Patterns;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.smartbin.R;
+import com.example.smartbin.services.RegistrationService;
 import com.google.firebase.FirebaseNetworkException;
-import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
-import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
-import java.util.HashMap;
-import java.util.Map;
-
 
 public class RegisterActivity extends AppCompatActivity {
 
-    private FirebaseAuth auth;
-    private FirebaseFirestore db;
+    private RegistrationService registrationService;
     private EditText firstNameInput;
     private EditText lastNameInput;
     private EditText userNameInput;
@@ -40,8 +35,7 @@ public class RegisterActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_register);
 
-        auth = FirebaseAuth.getInstance();
-        db = FirebaseFirestore.getInstance();
+        registrationService = new RegistrationService();
 
         firstNameInput = findViewById(R.id.EditTextFirstName);
         lastNameInput = findViewById(R.id.EditTextLastName);
@@ -51,107 +45,55 @@ public class RegisterActivity extends AppCompatActivity {
         confirmEmailInput = findViewById(R.id.EditTextConfirmEmail);
         passwordInput = findViewById(R.id.EditTextPassword);
         confirmPasswordInput = findViewById(R.id.EditTextConfirmPassword);
-        createAccountButton = findViewById(R.id.ButtonCreateAccount);
 
-        // listeners functions
+        createAccountButton = findViewById(R.id.ButtonCreateAccount);
         createAccountButton.setOnClickListener(v -> createAccount());
     }
 
     private void createAccount() {
-
         if (!validateFields()) {
             return;
         }
 
         setLoading(true);
-
-        FirebaseUser currentUser = auth.getCurrentUser();
-
-        if (currentUser != null) {
-            saveUserProfile(currentUser.getUid());
-            return;
-        }
-
-        String email = emailInput.getText().toString().trim();
-        String password = passwordInput.getText().toString();
-
-        auth.createUserWithEmailAndPassword(email, password).addOnCompleteListener(this, task -> {
-
-            if (task.isSuccessful()) {
-
-                FirebaseUser user = auth.getCurrentUser();
-
-                if (user != null) {
-                    saveUserProfile(user.getUid());
-                } else {
-                    setLoading(false);
-                    Toast.makeText(this,
-                            getString(R.string.error_retrieve_account),
-                            Toast.LENGTH_LONG).show();
-                }
-
-            } else {
-                setLoading(false);
-                handleAuthError(task.getException());
-            }
-        });
-    }
-
-    private void saveUserProfile(String userId) {
-
         String firstName = firstNameInput.getText().toString().trim();
         String lastName = lastNameInput.getText().toString().trim();
         String username = userNameInput.getText().toString().trim();
         String phone = phoneNumberInput.getText().toString().trim();
         String email = emailInput.getText().toString().trim();
+        String password = passwordInput.getText().toString();
 
-        Map<String, Object> profile = new HashMap<>();
+        registrationService.registerUser(firstName, lastName, username, phone, email, password,
+                new RegistrationService.RegistrationCallback() {
+                    @Override
+                    public void onSuccess(com.example.smartbin.models.User user) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        openHomeActivity();
+                    }
 
-        profile.put("firstName", firstName);
-        profile.put("lastName", lastName);
-        profile.put("username", username);
-        profile.put("phone", phone);
-        profile.put("email", email);
-        profile.put("role", "driver"); // driver as default - only the system admin have the permission to change
-        profile.put("active", true); // active as default - only the system admin have the permission to change
-
-        db.collection("users")
-                .document(userId)
-                .set(profile)
-                .addOnSuccessListener(this, unused -> {
-
-                    setLoading(false);
-
-                    Intent intent = new Intent(
-                            RegisterActivity.this,
-                            HomeActivity.class
-                    );
-
-                    intent.addFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK
-                                    | Intent.FLAG_ACTIVITY_CLEAR_TASK
-                    );
-
-                    startActivity(intent);
-                    finish();
-
-                })
-                .addOnFailureListener(this, this::handleFirestoreError);
+                    @Override
+                    public void onFailure(Exception error) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        setLoading(false);
+                        handleRegistrationError(error);
+                    }
+                }
+        );
     }
 
     private boolean validateFields() {
-
         String firstName = firstNameInput.getText().toString().trim();
         String lastName = lastNameInput.getText().toString().trim();
         String username = userNameInput.getText().toString().trim();
         String phone = phoneNumberInput.getText().toString().trim();
-
         String email = emailInput.getText().toString().trim();
         String confirmEmail = confirmEmailInput.getText().toString().trim();
-
         String password = passwordInput.getText().toString();
         String confirmPassword = confirmPasswordInput.getText().toString();
-
 
         if (firstName.isEmpty()) {
             firstNameInput.setError(getString(R.string.empty_field));
@@ -177,7 +119,7 @@ public class RegisterActivity extends AppCompatActivity {
             return false;
         }
 
-        if (phone.isEmpty()){
+        if (phone.isEmpty()) {
             phoneNumberInput.setError(getString(R.string.empty_field));
             phoneNumberInput.requestFocus();
             return false;
@@ -188,7 +130,10 @@ public class RegisterActivity extends AppCompatActivity {
         if (!Patterns.PHONE.matcher(phone).matches()
                 || phoneDigits.length() < 9
                 || phoneDigits.length() > 15) {
-            phoneNumberInput.setError(getString(R.string.invalid_phone_number));
+
+            phoneNumberInput.setError(
+                    getString(R.string.invalid_phone_number)
+            );
             phoneNumberInput.requestFocus();
             return false;
         }
@@ -234,11 +179,10 @@ public class RegisterActivity extends AppCompatActivity {
             confirmPasswordInput.requestFocus();
             return false;
         }
-
         return true;
     }
 
-    private void handleAuthError(Exception error) {
+    private void handleRegistrationError(Exception error) {
 
         String message;
 
@@ -250,16 +194,7 @@ public class RegisterActivity extends AppCompatActivity {
             message = getString(R.string.invalid_email);
         } else if (error instanceof FirebaseNetworkException) {
             message = getString(R.string.network_error);
-        } else {
-            message = getString(R.string.unable_create_account);
-        }
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-    }
-    private void handleFirestoreError(Exception error) {
-        setLoading(false);
-        String message;
-
-        if (error instanceof FirebaseFirestoreException) {
+        } else if (error instanceof FirebaseFirestoreException) {
             FirebaseFirestoreException firestoreError = (FirebaseFirestoreException) error;
 
             switch (firestoreError.getCode()) {
@@ -277,10 +212,16 @@ public class RegisterActivity extends AppCompatActivity {
                     break;
             }
         } else {
-            message = getString(R.string.unexpected_error);
+            message = getString(R.string.unable_create_account);
         }
-
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    private void openHomeActivity() {
+        Intent intent = new Intent(this, HomeActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
     }
     private void setLoading(boolean loading) {
         createAccountButton.setEnabled(!loading);

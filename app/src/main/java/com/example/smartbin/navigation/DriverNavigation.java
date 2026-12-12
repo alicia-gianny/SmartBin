@@ -22,7 +22,6 @@ public class DriverNavigation {
     private DriverNavigation() {
     }
     public static void setup(AppCompatActivity activity, int selectedItemId) {
-
         setupItem(activity, R.id.NavHome, R.id.NavHomeIcon, R.id.NavHomeLabel, selectedItemId == R.id.NavHome);
         setupItem(activity, R.id.NavRoute, R.id.NavRouteIcon, R.id.NavRouteLabel, selectedItemId == R.id.NavRoute);
         setupItem(activity, R.id.NavContainers, R.id.NavContainersIcon, R.id.NavContainersLabel, selectedItemId == R.id.NavContainers);

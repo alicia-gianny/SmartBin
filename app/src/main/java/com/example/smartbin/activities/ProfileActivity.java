@@ -1,35 +1,25 @@
 package com.example.smartbin.activities;
 
 import android.content.Intent;
-import android.text.InputType;
+import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import android.os.Bundle;
-
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.smartbin.R;
-import com.google.firebase.auth.AuthCredential;
-import com.google.firebase.auth.EmailAuthProvider;
-import com.google.firebase.auth.FirebaseAuth;
+import com.example.smartbin.dialogs.ProfileDialog;
+import com.example.smartbin.models.User;
+import com.example.smartbin.services.ProfileService;
 import com.google.firebase.auth.FirebaseUser;
 
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FirebaseFirestore;
-
-import java.util.HashMap;
-import java.util.Map;
-
 public class ProfileActivity extends AppCompatActivity {
-
-    private FirebaseAuth auth;
-    private FirebaseFirestore db;
+    private ProfileService profileService;
+    private ProfileDialog profileDialog;
     private EditText firstNameInput;
     private EditText lastNameInput;
     private EditText usernameInput;
@@ -44,22 +34,21 @@ public class ProfileActivity extends AppCompatActivity {
     private Button cancelProfileButton;
     private Button changePasswordButton;
     private Button logoutButton;
-    private String currentUserId;
+    private User currentProfile;
+    private boolean isLoadingProfile = false;
     private boolean isSavingProfile = false;
+    private boolean isEditingProfile = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_profile);
 
-        auth = FirebaseAuth.getInstance();
-        db = FirebaseFirestore.getInstance();
-
         initializeViews();
+        initializeComponents();
         setupButtons();
         loadProfile();
     }
-
     private void initializeViews() {
         backButton = findViewById(R.id.ButtonBackProfile);
         profileNameText = findViewById(R.id.TextViewProfileName);
@@ -77,116 +66,116 @@ public class ProfileActivity extends AppCompatActivity {
         logoutButton = findViewById(R.id.ButtonLogout);
         setEditingMode(false);
     }
-
+    private void initializeComponents() {
+        profileService = new ProfileService();
+        profileDialog = new ProfileDialog(this, profileService);
+    }
     private void setupButtons() {
         backButton.setOnClickListener(v -> finish());
         editProfileButton.setOnClickListener(v -> {setEditingMode(true);});
         saveProfileButton.setOnClickListener(v -> saveProfile());
-        cancelProfileButton.setOnClickListener(v -> {setEditingMode(false);loadProfile();});
-        changePasswordButton.setOnClickListener(v -> showChangePasswordDialog());
-        logoutButton.setOnClickListener(v -> confirmLogout());
+        cancelProfileButton.setOnClickListener(v -> {
+            setEditingMode(false);
+            loadProfile();
+        });
+        changePasswordButton.setOnClickListener(v -> {openChangePasswordDialog();});
+        logoutButton.setOnClickListener(v -> {profileDialog.showLogoutConfirmation(this::logout);});
     }
 
     private void loadProfile() {
-        FirebaseUser user = auth.getCurrentUser();
 
-        if (user == null) {
-            redirectToLogin();
+        if (isLoadingProfile || isSavingProfile) {
             return;
         }
 
-        currentUserId = user.getUid();
-        editProfileButton.setEnabled(false);
-        changePasswordButton.setEnabled(false);
-        logoutButton.setEnabled(false);
+        if (profileService.getCurrentUser() == null) {
+            logout();
+            return;
+        }
 
-        db.collection("users")
-                .document(currentUserId)
-                .get()
-                .addOnSuccessListener(this, document -> {
+        currentProfile = null;
 
-                    if (!document.exists()) {
-                        redirectToLogin();
-                        return;
+        setLoadingProfile(true);
+
+        profileService.loadProfile(
+                new ProfileService.ProfileCallback() {
+
+                    @Override
+                    public void onSuccess(User user) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+
+                        if (!profileService.isValidProfile(user)) {
+                            logout();
+                            return;
+                        }
+
+                        currentProfile = user;
+                        setLoadingProfile(false);
+                        displayProfile(user);
                     }
 
-                    Boolean active = document.getBoolean("active");
+                    @Override
+                    public void onFailure(Exception error) {
 
-                    if (!Boolean.TRUE.equals(active)) {
-                        redirectToLogin();
-                        return;
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+
+                        currentProfile = null;
+                        setLoadingProfile(false);
+                        showToast(R.string.profile_load_error);
+                        Log.e("ProfileActivity", "Failed to load profile", error);
                     }
-
-                    displayProfile(document, user);
-
-                    editProfileButton.setEnabled(true);
-                    changePasswordButton.setEnabled(true);
-                    logoutButton.setEnabled(true);
-                })
-                .addOnFailureListener(this, error -> {
-
-                    editProfileButton.setEnabled(true);
-                    changePasswordButton.setEnabled(true);
-                    logoutButton.setEnabled(true);
-
-                    showToast(R.string.profile_load_error);
-
-                    android.util.Log.e(
-                            "ProfileActivity",
-                            "Failed to load profile",
-                            error
-                    );
-                });
+                }
+        );
     }
 
-    private void displayProfile(DocumentSnapshot document, FirebaseUser user) {
-        String firstName = getSafeString(document, "firstName");
-        String lastName = getSafeString(document, "lastName");
-        String username = getSafeString(document, "username");
-        String phone = getSafeString(document, "phone");
-        String email = document.getString("email");
+    private void displayProfile(User user) {
+
+        firstNameInput.setText(user.getFirstName());
+        lastNameInput.setText(user.getLastName());
+        usernameInput.setText(user.getUsername());
+        phoneInput.setText(user.getPhone());
+        profileNameText.setText(user.getFullName());
+
+        String email = user.getEmail();
 
         if (email == null || email.isEmpty()) {
-            email = user.getEmail();
+
+            FirebaseUser firebaseUser = profileService.getCurrentUser();
+
+            if (firebaseUser != null) {
+                email = firebaseUser.getEmail();
+            }
         }
 
-        String role = document.getString("role");
-
-        firstNameInput.setText(firstName);
-        lastNameInput.setText(lastName);
-        usernameInput.setText(username);
-        phoneInput.setText(phone);
         emailText.setText(email != null ? email : "—");
 
-        profileNameText.setText((firstName + " " + lastName).trim().isEmpty()
-                        ? username
-                        : (firstName + " " + lastName).trim()
+        profileRoleText.setText(
+                user.isAdmin()
+                        ? R.string.profile_role_admin
+                        : R.string.profile_role_driver
         );
-
-        if ("admin".equals(role)) {
-            profileRoleText.setText(R.string.profile_role_admin);
-        } else {
-            profileRoleText.setText(R.string.profile_role_driver);
-        }
 
         accountStatusText.setText(R.string.profile_status_active);
         setEditingMode(false);
     }
-    private String getSafeString(DocumentSnapshot document, String field) {
-        String value = document.getString(field);
-        return value != null ? value : "";
-    }
     private void setEditingMode(boolean editing) {
+        isEditingProfile = editing;
+
         setFieldEditable(firstNameInput, editing);
         setFieldEditable(lastNameInput, editing);
         setFieldEditable(usernameInput, editing);
         setFieldEditable(phoneInput, editing);
+
         editProfileButton.setVisibility(editing ? View.GONE : View.VISIBLE);
         saveProfileButton.setVisibility(editing ? View.VISIBLE : View.GONE);
         cancelProfileButton.setVisibility(editing ? View.VISIBLE : View.GONE);
-        changePasswordButton.setEnabled(!editing);
-        logoutButton.setEnabled(!editing);
+        updateButtonStates();
     }
+
     private void setFieldEditable(EditText field, boolean editable) {
         field.setFocusable(editable);
         field.setFocusableInTouchMode(editable);
@@ -194,8 +183,10 @@ public class ProfileActivity extends AppCompatActivity {
         field.setCursorVisible(editable);
         field.setLongClickable(editable);
     }
+
     private void saveProfile() {
-        if (isSavingProfile) {
+
+        if (isSavingProfile || isLoadingProfile || currentProfile == null || !isEditingProfile) {
             return;
         }
 
@@ -204,187 +195,78 @@ public class ProfileActivity extends AppCompatActivity {
         String username = usernameInput.getText().toString().trim();
         String phone = phoneInput.getText().toString().trim();
 
-        if (firstName.isEmpty() || lastName.isEmpty() || username.isEmpty() || phone.isEmpty()) {
+        if (!profileService.validateProfileData(firstName, lastName, username, phone)) {
             showToast(R.string.profile_required_fields);
             return;
         }
-
-        if (currentUserId == null) {
-            redirectToLogin();
+        if (profileService.getCurrentUser() == null) {
+            logout();
             return;
         }
+        setSavingProfile(true);
 
-        isSavingProfile = true;
-        saveProfileButton.setEnabled(false);
-        cancelProfileButton.setEnabled(false);
+        profileService.updateProfile(firstName, lastName, username, phone, error -> {
 
-        // Only fields allowed by Firestore security rules.
-        Map<String, Object> updates = new HashMap<>();
-        updates.put("firstName", firstName);
-        updates.put("lastName", lastName);
-        updates.put("username", username);
-        updates.put("phone", phone);
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
 
-        db.collection("users")
-                .document(currentUserId)
-                .update(updates)
-                .addOnSuccessListener(this, unused -> {
+                setSavingProfile(false);
 
-                    isSavingProfile = false;
-                    saveProfileButton.setEnabled(true);
-                    cancelProfileButton.setEnabled(true);
-
+                if (error == null) {
                     setEditingMode(false);
                     profileNameText.setText(firstName + " " + lastName);
                     showToast(R.string.profile_update_success);
                     loadProfile();
-                })
-                .addOnFailureListener(this, error -> {
-                    isSavingProfile = false;
-                    saveProfileButton.setEnabled(true);
-                    cancelProfileButton.setEnabled(true);
+                } else {
                     showToast(R.string.profile_update_error);
-                    android.util.Log.e("ProfileActivity", "Profile update failed", error);
-                });
+                    Log.e("ProfileActivity", "Profile update failed", error);
+                }
+            }
+        );
     }
 
-    private void showChangePasswordDialog() {
-        FirebaseUser user = auth.getCurrentUser();
+    private void openChangePasswordDialog() {
+        FirebaseUser user = profileService.getCurrentUser();
         if (user == null || user.getEmail() == null) {
-            redirectToLogin();
+            logout();
             return;
         }
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(24), dp(8), dp(24), dp(8));
-
-        EditText currentPasswordInput = createPasswordInput(R.string.profile_current_password);
-        EditText newPasswordInput = createPasswordInput(R.string.profile_new_password);
-        EditText confirmPasswordInput = createPasswordInput(R.string.profile_confirm_password);
-
-        form.addView(currentPasswordInput);
-        addDialogField(form, newPasswordInput);
-        addDialogField(form, confirmPasswordInput);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.profile_password_title)
-                .setView(form)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.profile_password_save, null)
-                .create();
-        dialog.setOnShowListener(unused -> {
-            Button positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-
-            positiveButton.setOnClickListener(v -> {
-                String currentPassword = currentPasswordInput.getText().toString();
-                String newPassword = newPasswordInput.getText().toString();
-                String confirmPassword = confirmPasswordInput.getText().toString();
-                if (currentPassword.isEmpty()) {
-                    currentPasswordInput.setError(getString(R.string.profile_current_password_required));
-                    return;
-                }
-
-                if (newPassword.length() < 6) {
-                    newPasswordInput.setError(getString(R.string.profile_password_short));
-                    return;
-                }
-
-                if (newPassword.equals(currentPassword)) {
-                    newPasswordInput.setError(getString(R.string.profile_password_same));
-                    return;
-                }
-
-                if (!newPassword.equals(confirmPassword)) {
-                    confirmPasswordInput.setError(getString(R.string.profile_password_mismatch));
-                    return;
-                }
-
-                updatePassword(user, currentPassword, newPassword, dialog, positiveButton);
-            });
-        });
-        dialog.show();
+        profileDialog.showChangePasswordDialog();
     }
 
-    private EditText createPasswordInput(int hintResource) {
-        EditText input = new EditText(this);
-        input.setLayoutParams(
-                new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52))
-        );
-
-        input.setBackgroundResource(R.drawable.background_edittext);
-        input.setPadding(dp(12), 0, dp(12), 0);
-        input.setHint(hintResource);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setSingleLine(true);
-        return input;
+    private void setLoadingProfile(boolean loading) {
+        isLoadingProfile = loading;
+        updateButtonStates();
     }
-    private void addDialogField(LinearLayout parent, EditText field) {
-        LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) field.getLayoutParams();
-        params.topMargin = dp(10);
-        field.setLayoutParams(params);
-        parent.addView(field);
+    private void setSavingProfile(boolean saving) {
+        isSavingProfile = saving;
+        setFieldEditable(firstNameInput, isEditingProfile && !saving);
+        setFieldEditable(lastNameInput, isEditingProfile && !saving);
+        setFieldEditable(usernameInput, isEditingProfile && !saving);
+        setFieldEditable(phoneInput, isEditingProfile && !saving);
+        updateButtonStates();
     }
 
-    private void updatePassword(FirebaseUser user, String currentPassword, String newPassword, AlertDialog dialog, Button positiveButton) {
-        positiveButton.setEnabled(false);
-        AuthCredential credential = EmailAuthProvider.getCredential(user.getEmail(), currentPassword);
+    private void updateButtonStates() {
+        boolean busy = isLoadingProfile || isSavingProfile;
+        boolean profileAvailable = currentProfile != null;
 
-        // Re-authenticate before changing the password.
-        user.reauthenticate(credential).addOnSuccessListener(this, unused -> {
-                    user.updatePassword(newPassword)
-                            .addOnSuccessListener(this, unusedUpdate -> {
-                                showToast(R.string.profile_password_success);
-                                dialog.dismiss();
-                            })
-                            .addOnFailureListener(this, error -> {
-
-                                positiveButton.setEnabled(true);
-                                Toast.makeText(this, error.getMessage() != null
-                                                ? error.getMessage()
-                                                : getString(
-                                                R.string.profile_password_error
-                                        ), Toast.LENGTH_LONG).show();
-                            });
-                })
-                .addOnFailureListener(this, error -> {
-
-                    positiveButton.setEnabled(true);
-
-                    Toast.makeText(this, error.getMessage() != null
-                                    ? error.getMessage()
-                                    : getString(
-                                    R.string.profile_password_error), Toast.LENGTH_LONG).show();
-                });
-    }
-    private void confirmLogout() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.profile_logout_title)
-                .setMessage(R.string.profile_logout_confirmation)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.profile_logout, (dialog, which) -> logout()).show();
+        editProfileButton.setEnabled(profileAvailable && !busy && !isEditingProfile);
+        changePasswordButton.setEnabled(profileAvailable && !busy && !isEditingProfile);
+        logoutButton.setEnabled(!busy && !isEditingProfile);
+        saveProfileButton.setEnabled(profileAvailable && !busy && isEditingProfile);
+        cancelProfileButton.setEnabled(!busy && isEditingProfile);
+        backButton.setEnabled(!isSavingProfile);
     }
     private void logout() {
-        auth.signOut();
+        profileService.signOut();
         Intent intent = new Intent(ProfileActivity.this, LoginActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
-        finish();
-    }
-    private void redirectToLogin() {
-        auth.signOut();
-        Intent intent = new Intent(
-                ProfileActivity.this,
-                LoginActivity.class
-        );
-
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         finish();
     }
     private void showToast(int messageResource) {
         Toast.makeText(this, messageResource, Toast.LENGTH_LONG).show();
-    }
-    private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density);
     }
 }

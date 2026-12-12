@@ -9,63 +9,66 @@ import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.smartbin.R;
+import com.example.smartbin.models.User;
+import com.example.smartbin.services.AuthService;
+import com.example.smartbin.services.UserService;
 import com.google.firebase.analytics.FirebaseAnalytics;
-import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.FirebaseFirestore;
 
 public class LoginActivity extends AppCompatActivity {
 
-    // global variables
-    private FirebaseAuth auth;
-    private FirebaseFirestore db;
+    private AuthService authService;
+    private UserService userService;
     private FirebaseAnalytics analytics;
     private EditText emailInput;
     private EditText passwordInput;
     private Button buttonLogIn;
     private ProgressBar progressBar;
+    private boolean isRedirecting = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_login);
 
-        auth = FirebaseAuth.getInstance();
-        db = FirebaseFirestore.getInstance();
+        authService = new AuthService();
+        userService = new UserService();
         analytics = FirebaseAnalytics.getInstance(this);
+
         emailInput = findViewById(R.id.EditTextEmailAddress);
         passwordInput = findViewById(R.id.EditTextPassword);
-        analytics.logEvent("auth_screen_open", null);
         buttonLogIn = findViewById(R.id.ButtonSignIn);
         progressBar = findViewById(R.id.ProgressBarLogin);
 
-        // local variables
         TextView createAccount = findViewById(R.id.TextViewCreateAccount);
         TextView forgetPassword = findViewById(R.id.TextViewForgetPassword);
 
-        // listeners functions
+        analytics.logEvent("auth_screen_open", null);
         buttonLogIn.setOnClickListener(v -> access());
         createAccount.setOnClickListener(v -> {
             Intent intent = new Intent(LoginActivity.this, RegisterActivity.class);
             startActivity(intent);
         });
+
         forgetPassword.setOnClickListener(v -> recoverPassword());
     }
 
     @Override
     protected void onStart() {
         super.onStart();
-        FirebaseUser currentUser = auth.getCurrentUser();
+
+        FirebaseUser currentUser = authService.getCurrentUser();
+
         if (currentUser != null) {
             setLoading(true);
             checkUserRoleAndRedirect(currentUser);
         }
     }
-    // the access function verify the fields email and password to authenticate with firebase
     private void access() {
 
         String email = emailInput.getText().toString().trim();
@@ -76,11 +79,13 @@ public class LoginActivity extends AppCompatActivity {
             emailInput.requestFocus();
             return;
         }
+
         if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             emailInput.setError(getString(R.string.invalid_email));
             emailInput.requestFocus();
             return;
         }
+
         if (password.isEmpty()) {
             passwordInput.setError(getString(R.string.empty_field));
             passwordInput.requestFocus();
@@ -88,99 +93,103 @@ public class LoginActivity extends AppCompatActivity {
         }
 
         setLoading(true);
-        FirebaseUser currentUser = auth.getCurrentUser();
+
+        FirebaseUser currentUser = authService.getCurrentUser();
 
         if (currentUser != null) {
             checkUserRoleAndRedirect(currentUser);
             return;
         }
 
-        auth.signInWithEmailAndPassword(email, password).addOnCompleteListener(this, task -> {
-
-            if (task.isSuccessful()) {
+        authService.signIn(email, password, new AuthService.AuthCallback() {
+            @Override
+            public void onSuccess(FirebaseUser user) {
                 analytics.logEvent("auth_login_success", null);
-                FirebaseUser user = auth.getCurrentUser();
-
                 if (user != null) {
                     checkUserRoleAndRedirect(user);
                 } else {
                     setLoading(false);
-                    Toast.makeText(this, getText(R.string.unable_retrieve_user), Toast.LENGTH_SHORT).show();
+                    Toast.makeText(LoginActivity.this, R.string.unable_retrieve_user, Toast.LENGTH_SHORT).show();
                 }
-            } else {
+            }
+            @Override
+            public void onFailure(Exception error) {
                 setLoading(false);
-                Exception exception = task.getException();
-                Toast.makeText(this,
-                    exception instanceof FirebaseAuthException ? R.string.authentication_error : R.string.connection_error,
-                    Toast.LENGTH_SHORT).show();
+                int message = error instanceof FirebaseAuthException
+                        ? R.string.authentication_error
+                        : R.string.connection_error;
+                Toast.makeText(LoginActivity.this, message, Toast.LENGTH_SHORT).show();
             }
         });
     }
+
     private void recoverPassword() {
         String email = emailInput.getText().toString().trim();
-        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()){
+        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             emailInput.setError(getString(R.string.invalid_email));
+            emailInput.requestFocus();
+            return;
+        }
+        authService.recoverPassword(email, error -> {
+            Toast.makeText(LoginActivity.this, error == null ? R.string.recovery_pass_sent : R.string.recovery_pass_error, Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private void checkUserRoleAndRedirect(FirebaseUser firebaseUser) {
+        if (isRedirecting) {
             return;
         }
 
-        auth.sendPasswordResetEmail(email).addOnCompleteListener(this, task ->
-           Toast.makeText(this, task.isSuccessful()
-                   ? R.string.recovery_pass_sent
-                   : R.string.recovery_pass_error, Toast.LENGTH_SHORT).show());
-    }
-    private void checkUserRoleAndRedirect(FirebaseUser user) {
+        userService.validateUser(firebaseUser.getUid(), new UserService.ValidationCallback() {
+                    @Override
+                    public void onSuccess(User user) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
 
-        db.collection("users")
-                .document(user.getUid()).get().addOnSuccessListener(this, document -> {
-                    if (!document.exists()) {
-                        auth.signOut();
-                        setLoading(false);
-                        Toast.makeText(this, getString(R.string.profile_notFound), Toast.LENGTH_LONG).show();
-                        return;
+                        isRedirecting = true;
+
+                        if ("driver".equals(user.getRole())) {
+                            openActivity(HomeActivity.class);
+
+                        } else if ("admin".equals(user.getRole())) {
+                            openActivity(AdminHomeActivity.class);
+                        }
                     }
+                    @Override
+                    public void onFailure(String errorCode, Exception error) {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
 
-                    Boolean active = document.getBoolean("active");
-
-                    if (!Boolean.TRUE.equals(active)) {
-                        auth.signOut();
                         setLoading(false);
-                        Toast.makeText(this, getString(R.string.account_inactive), Toast.LENGTH_LONG).show();
-                        return;
-                    }
 
-                    String role = document.getString("role");
-
-                    if ("driver".equals(role)) {
-                        openActivity(HomeActivity.class);
-                    } else if ("admin".equals(role)) {
-                        openActivity(AdminHomeActivity.class);
-                    } else {
-                        auth.signOut();
-                        setLoading(false);
-                        Toast.makeText(this, getString(R.string.invalid_role), Toast.LENGTH_LONG).show();
+                        if (UserService.PROFILE_NOT_FOUND.equals(errorCode)) {
+                            authService.signOut();
+                            Toast.makeText(LoginActivity.this, R.string.profile_notFound, Toast.LENGTH_LONG).show();
+                        } else if (UserService.ACCOUNT_INACTIVE.equals(errorCode)) {
+                            authService.signOut();
+                            Toast.makeText(LoginActivity.this, R.string.account_inactive, Toast.LENGTH_LONG).show();
+                        } else if (UserService.INVALID_ROLE.equals(errorCode)) {
+                            authService.signOut();
+                            Toast.makeText(LoginActivity.this, R.string.invalid_role, Toast.LENGTH_LONG).show();
+                        } else {
+                            Toast.makeText(LoginActivity.this, R.string.unable_retrieve_user, Toast.LENGTH_LONG).show();
+                        }
                     }
-                })
-                .addOnFailureListener(this, error -> {
-                    setLoading(false);
-                    Toast.makeText(this, getString(R.string.unable_retrieve_user), Toast.LENGTH_LONG).show();
-                });
+                }
+        );
     }
     private void openActivity(Class<?> destination) {
+
         setLoading(false);
         Intent intent = new Intent(this, destination);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         finish();
     }
-
-    // function to block the button Sing In while verifying the access
     private void setLoading(boolean isLoading) {
-        if (isLoading) {
-            progressBar.setVisibility(View.VISIBLE);
-            buttonLogIn.setEnabled(false);
-        } else {
-            progressBar.setVisibility(View.GONE);
-            buttonLogIn.setEnabled(true);
-        }
+        progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
+        buttonLogIn.setEnabled(!isLoading);
     }
 }
