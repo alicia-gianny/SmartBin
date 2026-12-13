@@ -295,4 +295,50 @@
     <string name="profile_current_password_required">Enter your current password.</string>
     <string name="profile_logout_title">Log Out</string>
     <string name="profile_logout_confirmation">Are you sure you want to log out?</string>
+
+    <!-- ADMIN ACTIVITY -->
+    <string name="admin_title">Administration</string>
+    <string name="admin_my_profile">My profile</string>
+    <string name="admin_welcome">Welcome, %1$s</string>
+
+    <string name="admin_total_drivers">Total drivers</string>
+    <string name="admin_active_drivers">Active drivers</string>
+    <string name="admin_inactive_drivers">Inactive drivers</string>
+    <string name="admin_registered_drivers">Registered drivers</string>
+    <string name="admin_default_count">0</string>
+    <string name="admin_refresh">Refresh</string>
+
+    <string name="admin_driver_details">Driver details</string>
+    <string name="admin_back">Back</string>
+    <string name="admin_username">Username</string>
+    <string name="admin_email">Email</string>
+    <string name="admin_phone">Phone</string>
+
+    <string name="admin_status_active">Active</string>
+    <string name="admin_status_inactive">Inactive</string>
+    <string name="admin_activate_account">Activate account</string>
+    <string name="admin_deactivate_account">Deactivate account</string>
+
+    <string name="admin_activate_title">Activate driver</string>
+    <string name="admin_deactivate_title">Deactivate driver</string>
+
+    <string name="admin_activate_confirmation">Are you sure you want to activate this driver account?</string>
+    <string name="admin_deactivate_confirmation">Are you sure you want to deactivate this driver account?</string>
+
+    <string name="admin_confirm">Confirm</string>
+    <string name="admin_account_activated">Driver account activated successfully.</string>
+    <string name="admin_account_deactivated">Driver account deactivated successfully.</string>
+
+    <string name="admin_route_history">Route history</string>
+    <string name="admin_history_count">%1$d routes</string>
+
+    <string name="admin_no_drivers">No registered drivers found.</string>
+    <string name="admin_no_history">This driver has no route history.</string>
+    <string name="admin_access_denied">Administrator access required.</string>
+    <string name="admin_load_error">Unable to load administration data.</string>
+    <string name="admin_driver_load_error">Unable to load driver details.</string>
+    <string name="admin_history_load_error">Unable to load driver history.</string>
+    <string name="admin_update_error">Unable to update account status.</string>
+    <string name="admin_driver_not_found">Driver not found.</string>
+    <string name="admin_value_unavailable">—</string>
 </resources>

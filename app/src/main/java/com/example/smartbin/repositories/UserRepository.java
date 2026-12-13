@@ -5,6 +5,8 @@ import com.example.smartbin.models.User;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -23,6 +25,11 @@ public class UserRepository {
 
     public interface OperationCallback {
         void onComplete(Exception error);
+    }
+
+    public interface UsersCallback {
+        void onSuccess(List<User> users);
+        void onFailure(Exception error);
     }
 
     public void getUserById(String uid, UserCallback callback) {
@@ -59,6 +66,20 @@ public class UserRepository {
                 .addOnSuccessListener(unused -> callback.onComplete(null))
                 .addOnFailureListener(callback::onComplete);
     }
+    public void getAllDrivers(UsersCallback callback) {
+        db.collection("users")
+                .whereEqualTo("role", "driver")
+                .get()
+                .addOnSuccessListener(documents -> {
+                    List<User> drivers = new ArrayList<>();
+                    for (DocumentSnapshot document : documents) {
+                        drivers.add(mapUser(document));
+                    }
+                    drivers.sort((first, second) -> first.getFullName().compareToIgnoreCase(second.getFullName()));
+                    callback.onSuccess(drivers);
+                })
+                .addOnFailureListener(callback::onFailure);
+    }
 
     private User mapUser(DocumentSnapshot document) {
         return new User(document.getId(), document.getString("firstName"),
@@ -78,6 +99,13 @@ public class UserRepository {
         db.collection("users")
                 .document(uid)
                 .update(updates)
+                .addOnSuccessListener(unused -> callback.onComplete(null))
+                .addOnFailureListener(callback::onComplete);
+    }
+    public void updateUserStatus(String uid, boolean active, OperationCallback callback) {
+        db.collection("users")
+                .document(uid)
+                .update("active", active)
                 .addOnSuccessListener(unused -> callback.onComplete(null))
                 .addOnFailureListener(callback::onComplete);
     }
