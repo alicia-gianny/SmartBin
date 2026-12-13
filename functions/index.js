@@ -202,6 +202,8 @@ exports.generateOptimizedRoute = onCall(
 
           if (
             container.active !== true ||
+                    container.isSimulation !== true ||
+                    container.reservedRouteId != null ||
                     !Number.isInteger(fillLevel) ||
                     fillLevel < MINIMUM_FILL_LEVEL ||
                     fillLevel > 100 ||
@@ -424,7 +426,7 @@ exports.generateOptimizedRoute = onCall(
 
           encodedPolyline: encodedPolyline,
 
-          depotName: depot.depotName || "Collection depot",
+          depotName: depot.name || depot.depotName || "Collection depot",
 
           depotLatitude: depotLatitude,
 
@@ -434,70 +436,57 @@ exports.generateOptimizedRoute = onCall(
         };
 
 
-        // SAVE ROUTE AND ORDERED STOPS ATOMICALLY
-
-        const batch = db.batch();
-
-        batch.set(routeReference, routeData);
-        console.log(
-            "Original container order:",
-            candidates.map((container) => container.id),
-        );
-
-        console.log(
-            "Optimized waypoint indexes:",
-            optimizedIndexes,
-        );
-
-        orderedContainers.forEach((container, index) => {
-          const stopReference = routeReference
-              .collection("stops")
-              .doc();
-
-          batch.set(stopReference, {
-
-            sequence: index + 1,
-
-            containerId: container.id,
-
-            containerCode: container.containerCode,
-
-            address: container.address,
-
-            latitude: container.latitude,
-
-            longitude: container.longitude,
-
-            fillLevelAtPlanning: container.fillLevel,
-
-            priority:
-                        container.fillLevel >= URGENT_FILL_LEVEL ?
-                            "URGENT" :
-                            "NORMAL",
-
-            status: "PENDING",
+        // CREATE ROUTE AND RESERVE RESOURCES ATOMICALLY
+        await db.runTransaction(async (transaction) => {
+          const userRef = db.collection("users").doc(userId);
+          const userDoc = await transaction.get(userRef);
+          if (!userDoc.exists || userDoc.get("active") !== true ||
+              userDoc.get("role") !== "driver") {
+            throw new HttpsError("permission-denied", "Inactive driver.");
+          }
+          if (userDoc.get("activeRouteId") != null) {
+            throw new HttpsError("failed-precondition",
+                "You already have an active route.");
+          }
+          const refs = orderedContainers.map((container) =>
+            db.collection("containers").doc(container.id));
+          const documents = await transaction.getAll(...refs);
+          documents.forEach((document, index) => {
+            const current = document.data();
+            const planned = orderedContainers[index];
+            if (!current || current.active !== true ||
+                current.isSimulation !== true ||
+                current.reservedRouteId != null ||
+                current.wasteType !== wasteType ||
+                current.fillLevel !== planned.fillLevel ||
+                current.latitude !== planned.latitude ||
+                current.longitude !== planned.longitude) {
+              throw new HttpsError("aborted",
+                  "Containers changed or were reserved."+
+                  "Find containers again.");
+            }
+          });
+          transaction.create(routeReference, routeData);
+          transaction.update(userRef, {activeRouteId: routeReference.id});
+          orderedContainers.forEach((container, index) => {
+            const stopRef = routeReference.collection("stops").doc();
+            transaction.create(stopRef, {
+              sequence: index + 1,
+              containerId: container.id,
+              containerCode: container.containerCode,
+              address: container.address,
+              latitude: container.latitude,
+              longitude: container.longitude,
+              fillLevelAtPlanning: container.fillLevel,
+              priority: container.fillLevel >= URGENT_FILL_LEVEL ?
+                  "URGENT" : "NORMAL",
+              status: "PENDING",
+            });
+            transaction.update(refs[index], {
+              reservedRouteId: routeReference.id,
+            });
           });
         });
-
-        console.log("Initial container order:",
-            candidates.map((container) => ({
-              id: container.id,
-              fillLevel: container.fillLevel,
-            })),
-        );
-
-        console.log("Optimized waypoint indexes:",
-            optimizedIndexes,
-        );
-
-        console.log("Final optimized container order:",
-            orderedContainers.map((container) => ({
-              id: container.id,
-              fillLevel: container.fillLevel,
-            })),
-        );
-        await batch.commit();
-
 
         // RETURN RESULT TO ANDROID
 
@@ -599,90 +588,92 @@ exports.simulateSensorReadings = onCall(
 
       // LOAD TEST CONTAINERS ONLY
 
-      const snapshot = await db
-          .collection("containers")
-          .where("isSimulation", "==", true)
-          .get();
+      const updatedContainers = await db.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(db
+            .collection("containers")
+            .where("isSimulation", "==", true)
+            .where("active", "==", true));
 
-      if (snapshot.empty) {
-        throw new HttpsError(
-            "failed-precondition",
-            "No simulation containers were found.",
-        );
-      }
-
-      if (snapshot.size > 450) {
-        throw new HttpsError(
-            "resource-exhausted",
-            "Too many simulation containers.",
-        );
-      }
-
-      const batch = db.batch();
-      const updatedContainers = [];
-
-      // GENERATE SENSOR READINGS
-
-      snapshot.forEach((document)=>{
-        const container = document.data();
-        if (container.active!==true) {
-          return;
-        }
-
-        const currentLevel = container.fillLevel;
-
-        if (!Number.isInteger(currentLevel)||
-        currentLevel < 0 ||currentLevel > 100) {
+        if (snapshot.empty) {
           throw new HttpsError(
               "failed-precondition",
-              "Invalid fill level in container " + document.id,
+              "No simulation containers were found.",
           );
         }
 
-        let newLevel;
+        if (snapshot.size > 450) {
+          throw new HttpsError(
+              "resource-exhausted",
+              "Too many simulation containers.",
+          );
+        }
 
-        if (action==="RANDOM_READINGS") {
-          newLevel = Math.floor(Math.random() * 101);
-        } else if (action === "INCREASE_FILL") {
-          const increase = 5 + Math.floor(Math.random() * 11);
-          newLevel = Math.min(100, currentLevel + increase);
-        } else {
-          const initialLevel = container.initialFillLevel;
-          if (
-            !Number.isInteger(initialLevel) ||
-            initialLevel < 0 ||
-            initialLevel > 100
-          ) {
+        const updatedContainers = [];
+
+        // GENERATE SENSOR READINGS
+
+        snapshot.forEach((document)=>{
+          const container = document.data();
+          if (container.active !== true || container.reservedRouteId != null) {
+            return;
+          }
+
+          const currentLevel = container.fillLevel;
+
+          if (!Number.isInteger(currentLevel)||
+          currentLevel < 0 ||currentLevel > 100) {
             throw new HttpsError(
                 "failed-precondition",
-                "Invalid initial fill level in container " + document.id,
+                "Invalid fill level in container " + document.id,
             );
           }
 
-          newLevel = initialLevel;
+          let newLevel;
+
+          if (action==="RANDOM_READINGS") {
+            newLevel = Math.floor(Math.random() * 101);
+          } else if (action === "INCREASE_FILL") {
+            const increase = 5 + Math.floor(Math.random() * 11);
+            newLevel = Math.min(100, currentLevel + increase);
+          } else {
+            const initialLevel = container.initialFillLevel;
+            if (
+              !Number.isInteger(initialLevel) ||
+              initialLevel < 0 ||
+              initialLevel > 100
+            ) {
+              throw new HttpsError(
+                  "failed-precondition",
+                  "Invalid initial fill level in container " + document.id,
+              );
+            }
+
+            newLevel = initialLevel;
+          }
+
+          // UPDATE FIRESTORE DOCUMENT
+          transaction.update(document.ref, {
+            fillLevel: newLevel,
+            lastSensorUpdate: FieldValue.serverTimestamp(),
+          });
+
+          updatedContainers.push({
+            id: document.id,
+            containerCode: container.containerCode || document.id,
+            fillLevel: newLevel,
+          });
+        });
+
+        if (updatedContainers.length === 0) {
+          throw new HttpsError(
+              "failed-precondition",
+              "No available simulation containers were found.",
+          );
         }
 
-        // UPDATE FIRESTORE DOCUMENT
-        batch.update(document.ref, {
-          fillLevel: newLevel,
-          lastSensorUpdate: FieldValue.serverTimestamp(),
-        });
-
-        updatedContainers.push({
-          id: document.id,
-          containerCode: container.containerCode || document.id,
-          fillLevel: newLevel,
-        });
+        return updatedContainers;
       });
 
-      if (updatedContainers.length === 0) {
-        throw new HttpsError(
-            "failed-precondition",
-            "No active simulation containers were found.",
-        );
-      }
-
-      await batch.commit();
 
       // RETURN SIMULATION RESULT
 
@@ -795,6 +786,32 @@ exports.processRouteExecution = onCall(
                 );
               }
 
+              const userRef = db.collection("users").doc(userId);
+              const userDoc = await transaction.get(userRef);
+              if (!userDoc.exists || userDoc.get("active") !== true ||
+                  userDoc.get("role") !== "driver") {
+                throw new HttpsError("permission-denied", "Inactive driver.");
+              }
+              if (userDoc.get("activeRouteId") !== routeId) {
+                throw new HttpsError("failed-precondition",
+                    "This route does not own the driver reservation.");
+              }
+
+              const releaseReservations = async (documents) => {
+                const refs = [...new Set(documents.map((document) =>
+                  document.get("containerId")))].map((id) =>
+                  db.collection("containers").doc(id));
+                const containers = refs.length ?
+                    await transaction.getAll(...refs) : [];
+                containers.forEach((document) => {
+                  if (document.exists &&
+                      document.get("reservedRouteId") === routeId) {
+                    transaction.update(document.ref, {reservedRouteId: null});
+                  }
+                });
+                transaction.update(userRef, {activeRouteId: null});
+              };
+
               // START ROUTE
 
               if (action === "START") {
@@ -827,6 +844,8 @@ exports.processRouteExecution = onCall(
                       "This route cannot be cancelled.",
                   );
                 }
+                const stops = await transaction.get(stopsReference);
+                await releaseReservations(stops.docs);
                 transaction.update(routeReference, {
                   status: "CANCELLED",
                   cancelledAt: FieldValue.serverTimestamp(),
@@ -875,6 +894,7 @@ exports.processRouteExecution = onCall(
                   );
                 }
 
+                await releaseReservations(stopDocuments);
                 transaction.update(routeReference, {
                   status: "COMPLETED",
                   completedAt: FieldValue.serverTimestamp(),
@@ -954,7 +974,10 @@ exports.processRouteExecution = onCall(
                 );
               }
 
-              // REGISTER COLLECTION
+              if (container.reservedRouteId !== routeId) {
+                throw new HttpsError("failed-precondition",
+                    "The container is not reserved for this route.");
+              }
 
               // REGISTER COLLECTION
 

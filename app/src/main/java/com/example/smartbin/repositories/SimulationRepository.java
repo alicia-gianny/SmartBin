@@ -23,6 +23,7 @@ public class SimulationRepository {
     public void loadSimulationContainers(OnContainersLoadedListener listener) {
         db.collection("containers")
                 .whereEqualTo("isSimulation", true)
+                .whereEqualTo("active", true)
                 .get()
                 .addOnSuccessListener(snapshot -> {
 
